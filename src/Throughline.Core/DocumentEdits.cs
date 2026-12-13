@@ -59,10 +59,14 @@ public static class DocumentEdits
                     if (covers[i].StartsWith(prefix, StringComparison.Ordinal)) covers[i] = to + "/" + covers[i][prefix.Length..];
     }
 
-    /// <summary>Nothing in the file refers to a task, so only its id changes; PRs refer to it from git.</summary>
+    /// <summary>Renames a task and the after lists that wait for it; PRs refer to it from git.</summary>
     public static void RenameTask(ThroughlineDocument doc, string from, string to)
     {
-        foreach (var t in doc.Tasks ?? []) if (t.Id == from) t.Id = to;
+        foreach (var t in doc.Tasks ?? [])
+        {
+            if (t.Id == from) t.Id = to;
+            Replace(t.After, from, to);
+        }
     }
 
     /// <summary>Renames a criterion of a story and the "US-08/AC-1" covers that point at it.</summary>

@@ -427,6 +427,14 @@
             },
             "uniqueItems": true
           },
+          "after": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "uniqueItems": true,
+            "description": "Задачі, які мають бути зроблені, перш ніж почати цю."
+          },
           "steps": {
             "type": "array",
             "items": {

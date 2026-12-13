@@ -203,6 +203,8 @@
                     <ListField Label="Закриває критерії (covers)" Value="@t.Covers" OnChange="x => Edit(() => t.Covers = x)" Hint="US-08/AC-2, з будь-яких історій." />
                     <ListField Label="Служить вимогам" Value="@t.Requirements" OnChange="x => Edit(() => t.Requirements = x)" Hint="Для технічної роботи, що не закриває критеріїв." />
                     <ListField Label="Забезпечує DoD" Value="@t.Dod" OnChange="x => Edit(() => t.Dod = x)" />
+                    <ListField Label="Після задач (after)" Value="@t.After" OnChange="x => Edit(() => t.After = x)"
+                               Hint="Задачі, які мають бути зроблені, перш ніж почати цю." />
                     <ListField Label="Чекає на рішення" Value="@t.Decisions" OnChange="x => Edit(() => t.Decisions = x)" />
                     <TextField Label="Готово, коли" Multiline Value="@t.DoneWhen" OnChange="x => Edit(() => t.DoneWhen = x)" Wide
                                Hint="Потрібно, якщо задача не закриває критеріїв." />

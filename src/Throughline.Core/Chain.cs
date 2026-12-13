@@ -29,6 +29,19 @@ public sealed class Chain
 
     public static string Key(string? story, string? criterion) => $"{story}/{criterion}";
 
+    private Schedule? schedule;
+    private bool scheduled;
+
+    /// <summary>The order of tasks by their after lists; null while tasks wait for each other in a cycle.</summary>
+    public Schedule? Schedule
+    {
+        get
+        {
+            if (!scheduled) { schedule = Throughline.Core.Schedule.Build(this); scheduled = true; }
+            return schedule;
+        }
+    }
+
     public Chain(ThroughlineDocument doc)
     {
         Document = doc;

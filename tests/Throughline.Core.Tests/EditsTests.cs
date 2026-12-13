@@ -83,6 +83,15 @@ public class EditsTests
     }
 
     [Fact]
+    public void RenamingATaskRenamesWhoWaitsForIt()
+    {
+        var doc = Doc();
+        DocumentEdits.RenameTask(doc, "US-08.1", "T-80");
+        Clean(doc);
+        Assert.Equal(["T-80"], Task(doc, "US-08.2").After);
+    }
+
+    [Fact]
     public void NextIdSkipsTakenIds()
     {
         Assert.Equal("REQ-002", DocumentEdits.NextId(["REQ-001", "REQ-003"], "REQ-"));
