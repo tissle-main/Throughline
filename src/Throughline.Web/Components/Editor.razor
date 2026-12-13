@@ -245,7 +245,7 @@
     {
         <section class="ed-yaml" aria-label="Текст YAML">
             <div class="ed-head">
-                <span class="mut small">@(yamlDirty ? "Текст змінено — застосуйте, щоб оновити форми" : "Текст файлу; зміни у формах видно тут одразу")</span>
+                <span class="mut small"><code>@YamlFile</code> · @(yamlDirty ? "текст змінено — застосуйте, щоб оновити форми" : "зміни у формах видно тут одразу")</span>
                 <button class="btn" disabled="@(!yamlDirty)" @onclick="ApplyYaml">Застосувати</button>
                 @if (yamlDirty) { <button class="btn ghost" @onclick="() => { yamlDirty = false; buffer = Yaml; }">Відкинути</button> }
             </div>
@@ -257,6 +257,9 @@
 @code {
     [Parameter, EditorRequired] public ThroughlineDocument Doc { get; set; } = default!;
     [Parameter] public string Yaml { get; set; } = "";
+
+    /// <summary>The file the YAML panel shows: the whole document, or in a folder the file of the selected element.</summary>
+    [Parameter] public string YamlFile { get; set; } = "";
     [Parameter] public IReadOnlyList<Diagnostic>? Diagnostics { get; set; }
 
     /// <summary>A view key: "vision", "role:ID", "goal:ID", "term:TERM", "req:ID", "story:ID", "task:ID", "dec:ID", "dod:ID".</summary>

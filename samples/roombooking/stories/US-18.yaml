@@ -1,0 +1,10 @@
+id: US-18
+title: Історія оплат
+as: accountant
+want: бачити історію оплат
+so_that: перевіряти рух коштів
+goals: [G-4]
+acceptance:
+  - id: AC-1
+    text: Бухгалтер бачить історію оплат та їх результатів.
+    checks: [REQ-025]
