@@ -95,15 +95,58 @@ public static partial class Validator
             Refs(t.Requirements, requirements, path + ".requirements", "unknown-requirement", "Вимоги {0} немає в requirements.", d);
             Refs(t.Dod, dod, path + ".dod", "unknown-dod", "Пункту {0} немає в definition_of_done.", d);
             Refs(t.Decisions, decisions, path + ".decisions", "unknown-decision", "Рішення {0} немає в decisions.", d);
+            CheckDistinct(t.After, path + ".after", d);
             if (t.Covers is not { Count: > 0 } && t.Requirements is not { Count: > 0 } && t.Dod is not { Count: > 0 })
                 d.Warning("no-reason", $"У задачі {t.Id} немає причини: вона не закриває критерію і не служить ні вимозі, ні пункту DoD.", path);
             if (t.Covers is not { Count: > 0 } && string.IsNullOrWhiteSpace(t.DoneWhen))
                 d.Warning("no-done-when", $"Задача {t.Id} не закриває критеріїв, тож потребує умови готовності (done_when).", path + ".done_when");
         }
 
+        Order(doc, d);
+
         if (d.HasErrors) return;
         Gaps(new Chain(doc), d);
         Glossary(doc, d);
+    }
+
+    /// <summary>after names tasks only, and tasks never wait for each other in a cycle.</summary>
+    private static void Order(ThroughlineDocument doc, Diagnostics d)
+    {
+        var tasks = new Dictionary<string, (WorkTask Task, int Index)>();
+        foreach (var (t, i) in (doc.Tasks ?? []).Select((t, i) => (t, i)))
+            if (t.Id is not null) tasks.TryAdd(t.Id, (t, i));
+        var stories = (doc.Stories ?? []).Select(s => s.Id).OfType<string>().ToHashSet();
+        foreach (var (t, i) in (doc.Tasks ?? []).Select((t, i) => (t, i)))
+            foreach (var a in t.After ?? [])
+                if (!tasks.ContainsKey(a))
+                    d.Error("unknown-task", stories.Contains(a)
+                        ? $"У after — історія {a}; порядок задають лише задачі."
+                        : $"Задачі {a} немає в tasks.", $"tasks[{i}].after");
+
+        // Depth-first search; a task met again while still on the path closes a cycle.
+        var state = new Dictionary<string, int>();   // 1 — on the path, 2 — done
+        var path = new List<string>();
+        var reported = new HashSet<string>();
+        void Visit(string id)
+        {
+            state[id] = 1;
+            path.Add(id);
+            foreach (var a in tasks[id].Task.After ?? [])
+            {
+                if (!tasks.ContainsKey(a)) continue;
+                if (state.GetValueOrDefault(a) == 1)
+                {
+                    var loop = path.Skip(path.IndexOf(a)).Append(a).ToList();
+                    if (loop.Take(loop.Count - 1).All(reported.Add))
+                        d.Error("cycle", $"Задачі чекають одна на одну по колу: {string.Join(" → ", loop)}.", $"tasks[{tasks[id].Index}].after");
+                }
+                else if (state.GetValueOrDefault(a) == 0) Visit(a);
+            }
+            path.RemoveAt(path.Count - 1);
+            state[id] = 2;
+        }
+        foreach (var id in tasks.Keys)
+            if (state.GetValueOrDefault(id) == 0) Visit(id);
     }
 
     /// <summary>Warnings about links missing in the chain.</summary>

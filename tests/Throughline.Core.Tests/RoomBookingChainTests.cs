@@ -75,4 +75,32 @@ public class RoomBookingChainTests
         Assert.Equal(["US-08.2", "D-1.3"], c.WaitingFor("DEC-02"));
         Assert.Equal(["DEC-01"], c.OpenDecisions(c.Stories["US-04"].Decisions));
     }
+
+    [Fact]
+    public void TasksTakeEightSteps()
+    {
+        var s = Chain().Schedule!;
+        Assert.Equal(8, s.Steps);
+        Assert.Equal([1, 5, 8, 10, 12, 3, 1, 1], Enumerable.Range(1, s.Steps).Select(s.Width));
+    }
+
+    [Theory]
+    [InlineData("T-01.1", 1)]
+    [InlineData("T-02.1", 2)]
+    [InlineData("US-01.1", 3)]
+    [InlineData("US-08.1", 4)]
+    [InlineData("US-08.2", 5)]
+    [InlineData("US-13.1", 7)]
+    [InlineData("F-1.1", 8)]
+    public void TaskStep(string task, int step) => Assert.Equal(step, Chain().Schedule!.StepOf(task));
+
+    [Fact]
+    public void ChainsOfWaiting()
+    {
+        var s = Chain().Schedule!;
+        Assert.Equal(["US-08.1"], s.Before("US-08.2"));
+        Assert.Contains("T-01.1", s.Upstream("US-08.2"));
+        Assert.Contains("F-1.1", s.Downstream("US-08.1"));
+        Assert.Equal(["T-01.1"], s.Ready(new HashSet<string>()).Select(t => t.Id));
+    }
 }

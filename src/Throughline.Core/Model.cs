@@ -134,6 +134,9 @@ public sealed class WorkTask
 
     /// <summary>Definition of Done items the task provides, such as CI.</summary>
     public List<string>? Dod { get; set; }
+
+    /// <summary>Tasks that must be done before this one can start.</summary>
+    public List<string>? After { get; set; }
     public List<string>? Steps { get; set; }
     public string? DoneWhen { get; set; }
     public List<string>? Decisions { get; set; }

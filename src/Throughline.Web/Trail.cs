@@ -6,11 +6,11 @@ namespace Throughline.Web;
 /// </summary>
 public sealed record View(string Tab = View.LinksTab, string? Node = null)
 {
-    public const string LinksTab = "links", EditorTab = "editor";
+    public const string PlanTab = "plan", LinksTab = "links", EditorTab = "editor";
 
     public static readonly View None = new();
 
-    public static string TabName(string tab) => tab == EditorTab ? "Редактор" : "Зв'язки";
+    public static string TabName(string tab) => tab switch { PlanTab => "План", EditorTab => "Редактор", _ => "Зв'язки" };
 
     public static (string Type, string Id) Split(string key) =>
         key.IndexOf(':') is var i and >= 0 ? (key[..i], key[(i + 1)..]) : (key, "");

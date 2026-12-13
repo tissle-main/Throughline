@@ -120,8 +120,22 @@
                 <p class="tid">Задача @id@Prio(Chain.PriorityOf(task)) · одна гілка, один PR</p>
                 <h3>@task.Title</h3>
                 @if (task.DoneWhen is { } dw) { <p class="meta">Готово, коли: <b>@dw</b></p> }
+                @if (Chain.Schedule is { } schedule)
+                {
+                    var step = schedule.StepOf(id);
+                    <p class="meta">Крок <b>@step</b> з @schedule.Steps · на цьому кроці ще @(schedule.Width(step) - 1) @Svg.Plural(schedule.Width(step) - 1, "задача", "задачі", "задач")</p>
+                }
             </div>
             @Blocked(task.Decisions)
+            @if (Chain.Schedule is { } order)
+            {
+                @Chips("Чекає на задачі", order.Before(id).Select(x => Task(Chain.Tasks[x])), "u", "Ні на що не чекає: можна починати")
+                @Chips("На неї чекають", order.Waiting(id).Select(x => Task(Chain.Tasks[x])), "d", null)
+                @if (order.Downstream(id).Count is var far and > 0 && far > order.Waiting(id).Count)
+                {
+                    <p class="chain">Усього далі в ланцюгу: @far @Svg.Plural(far, "задача", "задачі", "задач")</p>
+                }
+            }
             @Chips("Закриває критерії", (task.Covers ?? []).Select(Criterion), "u", null)
             @Chips("Історії", Chain.StoriesOf(task).Select(Story), "u", null)
             @Chips("Служить вимогам", (task.Requirements ?? []).Select(Req), "r", null)

@@ -8,7 +8,7 @@
 <header class="bar">
     <h1>@(Doc?.Vision?.Product ?? "Throughline")</h1>
     <nav class="seg tabs" aria-label="Вкладки">
-        @foreach (var t in new[] { View.LinksTab, View.EditorTab })
+        @foreach (var t in new[] { View.PlanTab, View.LinksTab, View.EditorTab })
         {
             <button aria-pressed="@(tab == t ? "true" : "false")" @onclick="() => Go(new View(t, node))">@View.TabName(t)</button>
         }
@@ -76,9 +76,13 @@
                 </details>
             }
 
-            @if (Doc is not null)
+            @if (chain is not null && tab == View.PlanTab)
             {
-                <LinksGraph Document="Doc" Focus="@node" OnFocus="SelectKey" />
+                <PlanGraph Chain="chain" Focus="@node" OnFocus="SelectKey" />
+            }
+            else if (chain is not null)
+            {
+                <LinksGraph Chain="chain" Focus="@node" OnFocus="SelectKey" />
             }
             else
             {
@@ -123,15 +127,15 @@
     private readonly Trail trail = new();
     private bool navigating;
 
-    // The panel follows clicks on the links tab; the editor has its own form.
-    private bool SideOpen => tab == View.LinksTab && node is not null && chain is not null;
+    // The panel follows clicks on the plan and links tabs; the editor has its own form.
+    private bool SideOpen => tab != View.EditorTab && node is not null && chain is not null;
 
     private int OpenDecisions => chain?.Decisions.Values.Count(d => d.IsOpen) ?? 0;
 
     protected override void OnInitialized()
     {
         Show(Sample(), SampleName, keepUrl: true, save: false);
-        // A link can open a tab and an element directly: ?tab=editor&node=story:US-08.
+        // A link can open a tab and an element directly: ?tab=plan&node=task:US-08.2.
         var view = ViewFromUri(Nav.Uri);
         ShowView(view);
         trail.Reset(view);
@@ -283,7 +287,7 @@
             .GroupBy(p => Uri.UnescapeDataString(p[0]))
             .ToDictionary(g => g.Key, g => g.Last() is var p && p.Length > 1 ? Uri.UnescapeDataString(p[1]) : "");
         string? Get(string key) => query.GetValueOrDefault(key) is { Length: > 0 } v ? v : null;
-        var tab = Get("tab") == View.EditorTab ? View.EditorTab : View.LinksTab;
+        var tab = Get("tab") is View.PlanTab or View.EditorTab ? Get("tab")! : View.LinksTab;
         return new View(tab, Get("node"));
     }
 

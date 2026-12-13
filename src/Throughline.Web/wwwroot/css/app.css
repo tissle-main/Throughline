@@ -203,3 +203,13 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .diag-box summary .err{color:var(--err)}
 .diag-box summary .warn{color:var(--warn)}
 .diag-box .diag{margin-top:6px;max-height:30vh;overflow:auto}
+.le-after{stroke:var(--up)}
+.le-sw.le-after{border-color:var(--up)}
+.ln-node.ready rect{stroke:var(--ok,#2f7d32);stroke-width:1.5}
+.ln-node.blocked rect{stroke:var(--err);stroke-width:1.5}
+.ln-node.must .lid{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:2px}
+.sw.ready,.sw.blocked,.sw.must{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.sw.ready{border:1.5px solid var(--ok,#2f7d32)}
+.sw.blocked{border:1.5px solid var(--err)}
+.sw.must{border-bottom:1.5px solid var(--ink)}
+.lg .figs{display:inline-flex;gap:14px;font-size:14px}

@@ -1,0 +1,65 @@
+@namespace Throughline.Web.Components
+@* The order of tasks: one column per step; tasks of one step can be done in parallel. Hover or click a task to see
+   what it waits for and what waits for it. *@
+
+@if (Chain.Schedule is { } schedule)
+{
+    <ColumnGraph Nodes="nodes" Edges="edges" ColumnName="StepName" Caption="Кроки виконання"
+                 Hello="Наведіть на задачу, щоб побачити, на що вона чекає і хто чекає на неї." Focus="@Focus" OnFocus="OnFocus">
+        <Toolbar>
+            <span class="figs">
+                <span><b>@schedule.Steps</b> @Svg.Plural(schedule.Steps, "крок", "кроки", "кроків")</span>
+                <span><b>@Widest</b> паралельно на кроці @WidestStep</span>
+                <span><b>@ready.Count</b> @Svg.Plural(ready.Count, "задача готова", "задачі готові", "задач готові") до роботи</span>
+            </span>
+        </Toolbar>
+        <Legend>
+            <span><i class="le-sw le-after"></i>чекає на задачу</span>
+            <span><i class="sw ready"></i>готова до роботи</span>
+            <span><i class="sw blocked"></i>чекає на відкрите рішення</span>
+            <span><i class="sw must"></i>пріоритет Must</span>
+        </Legend>
+    </ColumnGraph>
+}
+else
+{
+    <p class="mut empty">Задачі чекають одна на одну по колу, тож порядку немає. Виправте цикл у редакторі.</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public Chain Chain { get; set; } = default!;
+    [Parameter] public string? Focus { get; set; }
+    [Parameter] public EventCallback<string> OnFocus { get; set; }
+
+    private List<GraphNode> nodes = [];
+    private List<GraphEdge> edges = [];
+    private HashSet<string> ready = [];
+
+    private string StepName(int step) => $"Крок {step} · {Chain.Schedule?.Width(step)}";
+
+    private int WidestStep => Chain.Schedule is { Steps: > 0 } s ? Enumerable.Range(1, s.Steps).MaxBy(s.Width) : 0;
+    private int Widest => Chain.Schedule?.Width(WidestStep) ?? 0;
+
+    protected override void OnParametersSet()
+    {
+        nodes = [];
+        edges = [];
+        if (Chain.Schedule is not { } schedule) return;
+        // No state from git yet: nothing is done.
+        ready = schedule.Ready(new HashSet<string>()).Select(t => t.Id!).ToHashSet();
+        foreach (var t in Chain.Document.Tasks ?? [])
+        {
+            if (t.Id is null) continue;
+            var css = string.Join(" ", new[]
+            {
+                ready.Contains(t.Id) ? "ready" : "",
+                Chain.OpenDecisions(t.Decisions).Count > 0 ? "blocked" : "",
+                Chain.PriorityOf(t) == Priority.Must ? "must" : "",
+            }.Where(c => c.Length > 0));
+            nodes.Add(new GraphNode($"task:{t.Id}", "task", schedule.StepOf(t.Id), t.Id, t.Title ?? "", nodes.Count, css));
+        }
+        foreach (var t in Chain.Document.Tasks ?? [])
+            foreach (var a in (t.After ?? []).Distinct())
+                if (Chain.Tasks.ContainsKey(a)) edges.Add(new GraphEdge($"task:{a}", $"task:{t.Id}", "after", "чекає на неї"));
+    }
+}

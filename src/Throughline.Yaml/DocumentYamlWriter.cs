@@ -16,7 +16,7 @@ public static partial class DocumentYamlWriter
 {
     // Tasks and requirements: the order a person reads them in. Other objects keep the order of the model.
     private static readonly string[] TaskOrder =
-        ["id", "title", "covers", "requirements", "dod", "decisions", "done_when", "steps"];
+        ["id", "title", "covers", "requirements", "dod", "after", "decisions", "done_when", "steps"];
 
     private static readonly string[] RequirementOrder =
         ["id", "kind", "title", "text", "target", "goals", "priority", "source"];

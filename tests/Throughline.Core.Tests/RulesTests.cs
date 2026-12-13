@@ -226,4 +226,45 @@ public class RulesTests
         var r = Load(Vision, Story.Replace("acceptance: [{ id: AC-1, text: Готово }]", $"acceptance: [{criteria}]"), Task.Replace("[US-1/AC-1]", $"[{covers}]"));
         Assert.Equal(["big-story"], Warnings(r));
     }
+
+    [Fact]
+    public void AfterNamesTasksOnly()
+    {
+        Assert.Contains("unknown-task", Errors(Load(Vision, Story, Task.Replace("covers:", "after: [T-9], covers:"))));
+        Assert.Contains("unknown-task", Errors(Load(Vision, Story, Task.Replace("covers:", "after: [US-1], covers:"))));
+    }
+
+    [Fact]
+    public void TasksWaitingForEachOtherInACycle()
+    {
+        var r = Load(Vision, Story, Task.Replace("covers:", "after: [T-3], covers:"),
+            "  - { id: T-2, title: Друга, covers: [US-1/AC-1], after: [T-1] }",
+            "  - { id: T-3, title: Третя, covers: [US-1/AC-1], after: [T-2] }");
+        var e = Assert.Single(r.Diagnostics.Errors);
+        Assert.Equal("cycle", e.Code);
+        Assert.Contains("T-1 → T-3 → T-2 → T-1", e.Message);
+        Assert.Contains("cycle", Errors(Load(Vision, Story, Task.Replace("covers:", "after: [T-1], covers:"))));
+    }
+
+    [Fact]
+    public void StepIsOneMoreThanTheLatestTaskItWaitsFor()
+    {
+        var r = Load(Vision, Story, Task,
+            "  - { id: T-2, title: Друга, covers: [US-1/AC-1], after: [T-1] }",
+            "  - { id: T-3, title: Третя, covers: [US-1/AC-1], after: [T-1, T-2] }",
+            "  - { id: T-4, title: Четверта, covers: [US-1/AC-1] }");
+        var s = r.Chain!.Schedule!;
+        Assert.Equal(3, s.Steps);
+        Assert.Equal([1, 2, 3, 1], new[] { "T-1", "T-2", "T-3", "T-4" }.Select(s.StepOf));
+        Assert.Equal(2, s.Width(1));
+        Assert.Equal(["T-1", "T-4"], s.Ready(new HashSet<string>()).Select(t => t.Id));
+        Assert.Equal(["T-2", "T-4"], s.Ready(new HashSet<string> { "T-1" }).Select(t => t.Id));
+    }
+
+    [Fact]
+    public void OpenDecisionKeepsATaskFromBeingReady()
+    {
+        var r = Load(Vision, Story, "decisions: [{ id: DEC-1, question: Як саме }]", Task.Replace("covers:", "decisions: [DEC-1], covers:"));
+        Assert.Empty(r.Chain!.Schedule!.Ready(new HashSet<string>()));
+    }
 }
