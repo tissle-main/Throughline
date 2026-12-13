@@ -1,0 +1,562 @@
+@namespace Throughline.Web.Components
+@using System.Text.RegularExpressions
+@* Editor of the whole chain: a list, a form by template, the YAML text beside. *@
+
+<div class="ed @(showYaml ? "with-yaml" : "")">
+    <nav class="ed-list" aria-label="Об'єкти файлу">
+        <div class="ed-tools">
+            <input class="ed-search" placeholder="Пошук…" @bind="filter" @bind:event="oninput" aria-label="Пошук" />
+            <button class="btn ghost" disabled="@(!CanUndo)" @onclick="() => OnUndo.InvokeAsync()" title="Скасувати останню зміну">Скасувати</button>
+        </div>
+
+        <button class="ed-item @(Selected == "vision" ? "sel" : "")" @onclick="@(() => OnSelect.InvokeAsync("vision"))">
+            <b>Бачення</b> <span class="mut">@Doc.Vision?.Product</span>@Marks("vision")
+        </button>
+
+        @Section("Ролі", Doc.Vision?.Roles?.Count, AddRole, "Додати роль")
+        @foreach (var r in (Doc.Vision?.Roles ?? []).Where(r => Match(r.Id, r.Name)))
+        {
+            @Item($"role:{r.Id}", r.Id, r.Name)
+        }
+
+        @Section("Цілі", Doc.Vision?.Goals?.Count, AddGoal, "Додати ціль")
+        @foreach (var g in (Doc.Vision?.Goals ?? []).Where(g => Match(g.Id, g.Text)))
+        {
+            @Item($"goal:{g.Id}", g.Id, g.Text)
+        }
+
+        @Section("Словник", Doc.Glossary?.Count, AddTerm, "Додати термін")
+        @foreach (var t in (Doc.Glossary ?? []).Where(t => Match(t.Term, t.Means)))
+        {
+            @Item($"term:{t.Term}", null, t.Term)
+        }
+
+        @Section("Вимоги", Doc.Requirements?.Count, AddRequirement, "Додати вимогу")
+        @foreach (var group in (Doc.Requirements ?? []).Where(r => Match(r.Id, r.Title)).GroupBy(r => r.Kind))
+        {
+            <div class="ed-kind">@Texts.KindGroup(group.Key)</div>
+            @foreach (var r in group)
+            {
+                @Item($"req:{r.Id}", r.Id, r.Title)
+            }
+        }
+
+        @Section("Історії", Doc.Stories?.Count, AddStory, "Додати історію")
+        @foreach (var s in (Doc.Stories ?? []).Where(s => Match(s.Id, s.Title)))
+        {
+            @Item($"story:{s.Id}", s.Id, s.Title)
+        }
+
+        @Section("Задачі", Doc.Tasks?.Count, () => AddTask(null), "Додати задачу")
+        @foreach (var t in (Doc.Tasks ?? []).Where(t => Match(t.Id, t.Title)))
+        {
+            @Item($"task:{t.Id}", t.Id, t.Title)
+        }
+
+        @Section("Рішення", Doc.Decisions?.Count, AddDecision, "Додати рішення")
+        @foreach (var x in (Doc.Decisions ?? []).Where(x => Match(x.Id, x.Question)))
+        {
+            @Item($"dec:{x.Id}", x.Id, x.Question)
+        }
+
+        @Section("Definition of Done", Doc.DefinitionOfDone?.Count, AddDod, "Додати умову")
+        @foreach (var x in (Doc.DefinitionOfDone ?? []).Where(x => Match(x.Id, x.Text)))
+        {
+            @Item($"dod:{x.Id}", x.Id, x.Text)
+        }
+    </nav>
+
+    <section class="ed-form" aria-label="Форма">
+        <div class="ed-head">
+            <span class="mut small">@KindLabel</span>
+            <button class="btn ghost" @onclick="() => showYaml = !showYaml" aria-pressed="@(showYaml ? "true" : "false")">Текст YAML</button>
+            @if (CanDelete)
+            {
+                <button class="btn ghost danger" @onclick="Delete">Видалити</button>
+            }
+        </div>
+
+        @{
+            var problems = Selected is null ? (Diagnostics ?? []).ToList() : Problems(Selected).ToList();
+        }
+        @if (problems.Count > 0)
+        {
+            <ul class="diag compact">
+                @foreach (var d in problems)
+                {
+                    <li class="@(d.Severity == Severity.Error ? "err" : "warn")">@d.Message <code>@d.Path</code></li>
+                }
+            </ul>
+        }
+
+        @switch (Find())
+        {
+            case Vision v:
+                <div class="form">
+                    <TextField Label="Продукт" Required Value="@v.Product" OnChange="x => Edit(() => v.Product = x)" />
+                    <TextField Label="Власник" Value="@v.Owner" OnChange="x => Edit(() => v.Owner = x)" Hint="Погоджує зміни бачення: вони зачіпають усе нижче." />
+                    <TextField Label="Проблема" Multiline Value="@v.Problem" OnChange="x => Edit(() => v.Problem = x)" Wide />
+                    <TextField Label="Цінність" Multiline Value="@v.Value" OnChange="x => Edit(() => v.Value = x)" Wide />
+                    <ListField Label="Поза межами" Lines Value="@v.OutOfScope" OnChange="x => Edit(() => v.OutOfScope = x)" Hint="Що продукт свідомо не робить; одне на рядок." />
+                    <ListField Label="Відкладені цілі" Value="@Doc.Scope?.Later" OnChange="x => Edit(() => SetLater(x))"
+                               Hint="Історії, що служать лише цим цілям, не плануються." />
+                </div>
+                break;
+
+            case Role r:
+                <div class="form">
+                    <TextField Label="Ідентифікатор" Required Code Value="@r.Id" OnChange="@(x => Rename(x, n => DocumentEdits.RenameRole(Doc, r.Id!, n), n => $"role:{n}"))"
+                               Hint="Історії пишуть його в «as»." />
+                    <TextField Label="Назва" Required Value="@r.Name" OnChange="x => Edit(() => r.Name = x)" />
+                    <TextField Label="Потреба" Value="@r.Needs" OnChange="x => Edit(() => r.Needs = x)" Wide />
+                </div>
+                break;
+
+            case Goal g:
+                <div class="form">
+                    <TextField Label="Ідентифікатор" Required Code Value="@g.Id" OnChange="@(x => Rename(x, n => DocumentEdits.RenameGoal(Doc, g.Id!, n), n => $"goal:{n}"))" />
+                    <SelectField Label="Пріоритет" Value="@g.Priority" Empty="не задано" Options="Texts.PriorityOptions" OnChange="x => Edit(() => g.Priority = x)" />
+                    <TextField Label="Ціль" Required Value="@g.Text" OnChange="x => Edit(() => g.Text = x)" Wide />
+                    <TextField Label="Як зрозуміти, що досягнуто" Value="@g.Measure" OnChange="x => Edit(() => g.Measure = x)" Wide />
+                </div>
+                break;
+
+            case GlossaryTerm t:
+                <div class="form">
+                    <TextField Label="Термін" Required Value="@t.Term" OnChange="x => RenameTerm(t, x)" />
+                    <TextField Label="Значення" Required Multiline Value="@t.Means" OnChange="x => Edit(() => t.Means = x)" Wide />
+                    <ListField Label="Не синоніми" Value="@t.Not" OnChange="x => Edit(() => t.Not = x)" Hint="Слова, які не вживають замість терміна; через кому." />
+                </div>
+                break;
+
+            case Requirement r:
+                <div class="form">
+                    <TextField Label="Ідентифікатор" Required Code Value="@r.Id" OnChange="@(x => Rename(x, n => DocumentEdits.RenameRequirement(Doc, r.Id!, n), n => $"req:{n}"))"
+                               Hint="Префікс відповідає виду." />
+                    <SelectField Label="Вид" Required Value="@r.Kind" Options="Texts.KindOptions" OnChange="x => ChangeKind(r, x)" />
+                    <TextField Label="Назва" Required Value="@r.Title" OnChange="x => Edit(() => r.Title = x)" Wide />
+                    <TextField Label="Формулювання" Required Multiline Value="@r.Text" OnChange="x => Edit(() => r.Text = x)" Wide
+                               Hint="Так, щоб його можна було перевірити." />
+                    @if (r.Kind == Requirement.Quality)
+                    {
+                        <TextField Label="Цільове значення" Required Value="@r.Target" OnChange="x => Edit(() => r.Target = x)" Wide
+                                   Hint="Число з одиницями: «не довше 1 с»." />
+                    }
+                    <SelectField Label="Пріоритет" Value="@r.Priority" Empty="не задано" Options="Texts.PriorityOptions" OnChange="x => Edit(() => r.Priority = x)" />
+                    <ListField Label="Цілі" Value="@r.Goals" OnChange="x => Edit(() => r.Goals = x)" Hint="Навіщо нам ця вимога." />
+                    <TextField Label="Джерело" Value="@r.Source" OnChange="x => Edit(() => r.Source = x)" Hint="Хто вимагає ззовні: закон, договір, замовник." />
+                    @Links("Перевіряють критерії", Chain.CriteriaChecking(r.Id ?? "").Select(c => ($"ac:{c}", c)))
+                    @Links("Служать задачі", Chain.TasksServing(r.Id ?? "").Select(t => ($"task:{t.Id}", t.Id!)))
+                </div>
+                break;
+
+            case Story s:
+                <div class="form">
+                    <TextField Label="Ідентифікатор" Required Code Value="@s.Id" OnChange="@(x => Rename(x, n => DocumentEdits.RenameStory(Doc, s.Id!, n), n => $"story:{n}"))" />
+                    <TextField Label="Назва" Required Value="@s.Title" OnChange="x => Edit(() => s.Title = x)" />
+                    <SelectField Label="Хто (as)" Required Value="@s.As" Options="RoleOptions" OnChange="x => Edit(() => s.As = x)" />
+                    <TextField Label="Власник" Value="@s.Owner" OnChange="x => Edit(() => s.Owner = x)" Hint="Вирішує, що означає історія; погоджує зміни." />
+                    <TextField Label="Хоче (want)" Required Value="@s.Want" OnChange="x => Edit(() => s.Want = x)" Wide />
+                    <TextField Label="Щоб (so_that)" Value="@s.SoThat" OnChange="x => Edit(() => s.SoThat = x)" Wide />
+                    <ListField Label="Цілі" Value="@s.Goals" OnChange="x => Edit(() => s.Goals = x)" Hint="Навіщо історія; пріоритет береться з цілей." />
+                    <ListField Label="Чекає на рішення" Value="@s.Decisions" OnChange="x => Edit(() => s.Decisions = x)" />
+                    <div class="fld wide">
+                        <span class="fl">Критерії приймання <span class="mut">· ідентифікатор, умова, вимоги, які перевіряє</span></span>
+                        @foreach (var ac in s.Acceptance ?? [])
+                        {
+                            var a = ac;
+                            var tasks = Chain.TasksCovering(Chain.Key(s.Id, a.Id));
+                            <div class="ac-row">
+                                <input class="code ac-id" value="@a.Id" aria-label="Ідентифікатор критерію" @onchange="e => RenameCriterion(s, a, e.Value as string)" />
+                                <input value="@a.Text" aria-label="Текст критерію" @onchange="e => Edit(() => a.Text = Clean(e.Value))" />
+                                <input class="code ac-checks" value="@string.Join(", ", a.Checks ?? [])" placeholder="вимоги" aria-label="Вимоги, які перевіряє"
+                                       @onchange="e => Edit(() => a.Checks = SplitList(e.Value))" />
+                                <button class="add" title="Прибрати критерій" @onclick="() => Edit(() => s.Acceptance!.Remove(a))">×</button>
+                            </div>
+                            <div class="ac-tasks">
+                                @if (tasks.Count == 0) { <span class="gap-note">не заплановано</span> }
+                                @foreach (var t in tasks) { var tk = $"task:{t.Id}"; <button class="chip r" @onclick="() => OnSelect.InvokeAsync(tk)">@t.Id</button> }
+                            </div>
+                        }
+                        <button class="btn ghost small-btn" @onclick="() => AddCriterion(s)">+ критерій</button>
+                    </div>
+                    <div class="fld wide">
+                        <span class="fl">Задачі</span>
+                        <div class="chips">
+                            @foreach (var t in Chain.TasksOf(s))
+                            {
+                                var tk = $"task:{t.Id}";
+                                <button class="chip r" @onclick="() => OnSelect.InvokeAsync(tk)">@t.Id</button>
+                            }
+                            <button class="btn ghost small-btn" @onclick="() => AddTask(s)">+ задача</button>
+                        </div>
+                        <span class="fh">Задачу веде виконавець: одна задача — одна гілка — один PR. Нова задача закриває всі ще не заплановані критерії.</span>
+                    </div>
+                </div>
+                break;
+
+            case WorkTask t:
+                <div class="form">
+                    <TextField Label="Ідентифікатор" Required Code Value="@t.Id" OnChange="@(x => Rename(x, n => DocumentEdits.RenameTask(Doc, t.Id!, n), n => $"task:{n}"))"
+                               Hint="Його пишуть у назві гілки й в описі PR." />
+                    <TextField Label="Назва" Required Value="@t.Title" OnChange="x => Edit(() => t.Title = x)" Wide />
+                    <ListField Label="Закриває критерії (covers)" Value="@t.Covers" OnChange="x => Edit(() => t.Covers = x)" Hint="US-08/AC-2, з будь-яких історій." />
+                    <ListField Label="Служить вимогам" Value="@t.Requirements" OnChange="x => Edit(() => t.Requirements = x)" Hint="Для технічної роботи, що не закриває критеріїв." />
+                    <ListField Label="Забезпечує DoD" Value="@t.Dod" OnChange="x => Edit(() => t.Dod = x)" />
+                    <ListField Label="Чекає на рішення" Value="@t.Decisions" OnChange="x => Edit(() => t.Decisions = x)" />
+                    <TextField Label="Готово, коли" Multiline Value="@t.DoneWhen" OnChange="x => Edit(() => t.DoneWhen = x)" Wide
+                               Hint="Потрібно, якщо задача не закриває критеріїв." />
+                    <ListField Label="Кроки виконання" Lines Value="@t.Steps" OnChange="x => Edit(() => t.Steps = x)"
+                               Hint="Що зробити, без назв класів і методів; один крок на рядок." />
+                    @Links("Історії", Chain.StoriesOf(t).Select(s => ($"story:{s.Id}", s.Id!)))
+                </div>
+                break;
+
+            case Decision x:
+                <div class="form">
+                    <TextField Label="Ідентифікатор" Required Code Value="@x.Id" OnChange="@(v => Rename(v, n => DocumentEdits.RenameDecision(Doc, x.Id!, n), n => $"dec:{n}"))" />
+                    <TextField Label="Питання" Required Value="@x.Question" OnChange="v => Edit(() => x.Question = v)" Wide />
+                    <ListField Label="Варіанти" Lines Value="@x.Options" OnChange="v => Edit(() => x.Options = v)" />
+                    <TextField Label="Хто вирішує" Value="@x.Owner" OnChange="v => Edit(() => x.Owner = v)" />
+                    <TextField Label="Ухвалене рішення" Value="@x.Choice" OnChange="v => Edit(() => x.Choice = v)" Wide
+                               Hint="Поки поле порожнє, рішення відкрите: роботу, що на нього чекає, не завершити." />
+                    <TextField Label="Опис" Multiline Value="@x.Description" OnChange="v => Edit(() => x.Description = v)" Wide />
+                    @Links("Чекають на рішення", Chain.WaitingFor(x.Id ?? "").Select(id => (Chain.Stories.ContainsKey(id) ? $"story:{id}" : $"task:{id}", id)))
+                </div>
+                break;
+
+            case DodItem x:
+                <div class="form">
+                    <TextField Label="Ідентифікатор" Required Code Value="@x.Id" OnChange="@(v => Rename(v, n => DocumentEdits.RenameDod(Doc, x.Id!, n), n => $"dod:{n}"))" />
+                    <TextField Label="Умова" Required Value="@x.Text" OnChange="v => Edit(() => x.Text = v)" Wide />
+                    @Links("Забезпечують задачі", Chain.TasksProviding(x.Id ?? "").Select(t => ($"task:{t.Id}", t.Id!)))
+                </div>
+                break;
+
+            default:
+                <p class="none">Виберіть зліва бачення, ціль, вимогу, історію чи задачу, або додайте нове кнопкою «+».</p>
+                break;
+        }
+    </section>
+
+    @if (showYaml)
+    {
+        <section class="ed-yaml" aria-label="Текст YAML">
+            <div class="ed-head">
+                <span class="mut small">@(yamlDirty ? "Текст змінено — застосуйте, щоб оновити форми" : "Текст файлу; зміни у формах видно тут одразу")</span>
+                <button class="btn" disabled="@(!yamlDirty)" @onclick="ApplyYaml">Застосувати</button>
+                @if (yamlDirty) { <button class="btn ghost" @onclick="() => { yamlDirty = false; buffer = Yaml; }">Відкинути</button> }
+            </div>
+            <textarea spellcheck="false" value="@buffer" @oninput="Typed" aria-label="Текст YAML"></textarea>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ThroughlineDocument Doc { get; set; } = default!;
+    [Parameter] public string Yaml { get; set; } = "";
+    [Parameter] public IReadOnlyList<Diagnostic>? Diagnostics { get; set; }
+
+    /// <summary>A view key: "vision", "role:ID", "goal:ID", "term:TERM", "req:ID", "story:ID", "task:ID", "dec:ID", "dod:ID".</summary>
+    [Parameter] public string? Selected { get; set; }
+    [Parameter] public bool CanUndo { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public EventCallback OnUndo { get; set; }
+    [Parameter] public EventCallback<string> OnApplyYaml { get; set; }
+
+    private string filter = "";
+    private bool showYaml = true, yamlDirty;
+    private string buffer = "";
+    private Chain Chain = default!;
+
+    private static readonly Regex IdText = new("^[A-Za-z0-9][A-Za-z0-9._-]*$");
+
+    protected override void OnParametersSet()
+    {
+        if (!yamlDirty) buffer = Yaml;
+        Chain = new Chain(Doc);
+    }
+
+    private Vision EnsureVision => Doc.Vision ??= new Vision();
+
+    private IEnumerable<(string, string)> RoleOptions => (Doc.Vision?.Roles ?? []).Where(r => r.Id is not null).Select(r => (r.Id!, $"{r.Id} — {r.Name}"));
+
+    private object? Find()
+    {
+        if (Selected is null) return null;
+        var (type, id) = View.Split(Selected);
+        return type switch
+        {
+            "vision" => EnsureVision,
+            "role" => Doc.Vision?.Roles?.FirstOrDefault(r => r.Id == id),
+            "goal" => Doc.Vision?.Goals?.FirstOrDefault(g => g.Id == id),
+            "term" => Doc.Glossary?.FirstOrDefault(t => t.Term == id),
+            "req" => Doc.Requirements?.FirstOrDefault(r => r.Id == id),
+            "story" => Doc.Stories?.FirstOrDefault(s => s.Id == id),
+            "ac" => Doc.Stories?.FirstOrDefault(s => id.StartsWith(s.Id + "/", StringComparison.Ordinal)),
+            "task" => Doc.Tasks?.FirstOrDefault(t => t.Id == id),
+            "dec" => Doc.Decisions?.FirstOrDefault(x => x.Id == id),
+            "dod" => Doc.DefinitionOfDone?.FirstOrDefault(x => x.Id == id),
+            _ => null,
+        };
+    }
+
+    private string KindLabel => Find() switch
+    {
+        Vision => "Бачення: навіщо продукт",
+        Role => "Роль: хто користується продуктом",
+        Goal => "Ціль: що продукт має досягти",
+        GlossaryTerm => "Термін словника",
+        Requirement r => $"Вимога · {Texts.KindName(r.Kind)}",
+        Story => "User Story: що і навіщо; веде власник",
+        WorkTask => "Задача: як це зробити; одна гілка, один PR",
+        Decision => "Рішення",
+        DodItem => "Definition of Done",
+        _ => "",
+    };
+
+    private bool CanDelete => Find() is not (null or Vision);
+
+    private bool Match(string? a, string? b) => Match(a) || Match(b);
+
+    private bool Match(string? s) =>
+        string.IsNullOrWhiteSpace(filter) || (s?.Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase) ?? false);
+
+    private static string? Clean(object? v) => v is string s && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;
+
+    private static List<string>? SplitList(object? v) =>
+        (v as string ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: > 0 } parts ? [.. parts] : null;
+
+    private void SetLater(List<string>? later)
+    {
+        if (later is null) Doc.Scope = null;
+        else (Doc.Scope ??= new Scope()).Later = later;
+    }
+
+    private Task Edit(Action change)
+    {
+        change();
+        return OnChanged.InvokeAsync();
+    }
+
+    /// <summary>A new id renames every reference to the old one; an empty or malformed id is ignored.</summary>
+    private async Task Rename(string? to, Action<string> rename, Func<string, string> key)
+    {
+        if (to is null || !IdText.IsMatch(to)) return;
+        rename(to);
+        await OnChanged.InvokeAsync();
+        await OnSelect.InvokeAsync(key(to));
+    }
+
+    private async Task RenameTerm(GlossaryTerm t, string? to)
+    {
+        if (to is null) return;
+        t.Term = to;
+        await OnChanged.InvokeAsync();
+        await OnSelect.InvokeAsync($"term:{to}");
+    }
+
+    private Task RenameCriterion(Story s, AcceptanceCriterion a, string? to)
+    {
+        if (to is null || to.Trim() == a.Id || !IdText.IsMatch(to.Trim())) return Task.CompletedTask;
+        DocumentEdits.RenameCriterion(Doc, s, a.Id!, to.Trim());
+        return OnChanged.InvokeAsync();
+    }
+
+    /// <summary>A new kind gets its prefix: REQ-007 becomes NFR-010, and every reference follows.</summary>
+    private async Task ChangeKind(Requirement r, string? kind)
+    {
+        if (kind is null || kind == r.Kind) return;
+        r.Kind = kind;
+        if (kind != Requirement.Quality) r.Target = null;
+        var prefix = RequirementRules.PrefixOf(kind)!;
+        if (r.Id is { } id && !id.StartsWith(prefix + "-", StringComparison.Ordinal))
+        {
+            var to = DocumentEdits.NextId((Doc.Requirements ?? []).Select(q => q.Id), prefix + "-");
+            DocumentEdits.RenameRequirement(Doc, id, to);
+            await OnChanged.InvokeAsync();
+            await OnSelect.InvokeAsync($"req:{to}");
+            return;
+        }
+        await OnChanged.InvokeAsync();
+    }
+
+    private IEnumerable<string?> WorkIds() => (Doc.Stories ?? []).Select(s => s.Id).Concat((Doc.Tasks ?? []).Select(t => t.Id));
+
+    private async Task Added(string key)
+    {
+        await OnChanged.InvokeAsync();
+        await OnSelect.InvokeAsync(key);
+    }
+
+    private Task AddRole()
+    {
+        var id = DocumentEdits.NextId((Doc.Vision?.Roles ?? []).Select(r => r.Id), "role-", 1);
+        (EnsureVision.Roles ??= []).Add(new Role { Id = id, Name = "Нова роль" });
+        return Added($"role:{id}");
+    }
+
+    private Task AddGoal()
+    {
+        var id = DocumentEdits.NextId((Doc.Vision?.Goals ?? []).Select(g => g.Id), "G-", 1);
+        (EnsureVision.Goals ??= []).Add(new Goal { Id = id, Text = "Нова ціль" });
+        return Added($"goal:{id}");
+    }
+
+    private Task AddTerm()
+    {
+        var term = DocumentEdits.NextId((Doc.Glossary ?? []).Select(t => t.Term), "Термін ", 1);
+        (Doc.Glossary ??= []).Add(new GlossaryTerm { Term = term, Means = "Що він означає." });
+        return Added($"term:{term}");
+    }
+
+    private Task AddRequirement()
+    {
+        var id = DocumentEdits.NextId((Doc.Requirements ?? []).Select(r => r.Id), "REQ-");
+        (Doc.Requirements ??= []).Add(new Requirement { Id = id, Kind = Requirement.Functional, Title = "Нова вимога", Text = "Що має бути правдою." });
+        return Added($"req:{id}");
+    }
+
+    private Task AddStory()
+    {
+        var id = DocumentEdits.NextId(WorkIds(), "US-", 2);
+        (Doc.Stories ??= []).Add(new Story
+        {
+            Id = id, Title = "Нова історія", As = Doc.Vision?.Roles?.FirstOrDefault()?.Id, Want = "що зробити",
+            Acceptance = [new AcceptanceCriterion { Id = "AC-1", Text = "Умова, яку можна перевірити." }],
+        });
+        return Added($"story:{id}");
+    }
+
+    /// <summary>A task for a story takes the criteria no task covers yet; without a story it starts empty.</summary>
+    private Task AddTask(Story? s)
+    {
+        var id = DocumentEdits.NextId(WorkIds(), s is null ? "T-" : $"{s.Id}.", s is null ? 2 : 1);
+        var open = s is null ? null : (s.Acceptance ?? []).Select(a => Chain.Key(s.Id, a.Id)).Where(k => Chain.TasksCovering(k).Count == 0).ToList();
+        (Doc.Tasks ??= []).Add(new WorkTask
+        {
+            Id = id, Title = s?.Title ?? "Нова задача",
+            Covers = open is { Count: > 0 } ? open : null,
+            DoneWhen = open is { Count: > 0 } ? null : "Умова готовності.",
+        });
+        return Added($"task:{id}");
+    }
+
+    private Task AddCriterion(Story s)
+    {
+        var id = DocumentEdits.NextId((s.Acceptance ?? []).Select(a => a.Id), "AC-", 1);
+        (s.Acceptance ??= []).Add(new AcceptanceCriterion { Id = id, Text = "Нова умова." });
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task AddDecision()
+    {
+        var id = DocumentEdits.NextId((Doc.Decisions ?? []).Select(x => x.Id), "DEC-", 2);
+        (Doc.Decisions ??= []).Add(new Decision { Id = id, Question = "Нове питання" });
+        return Added($"dec:{id}");
+    }
+
+    private Task AddDod()
+    {
+        var id = DocumentEdits.NextId((Doc.DefinitionOfDone ?? []).Select(x => x.Id), "DOD-", 1);
+        (Doc.DefinitionOfDone ??= []).Add(new DodItem { Id = id, Text = "Нова умова готовності." });
+        return Added($"dod:{id}");
+    }
+
+    private async Task Delete()
+    {
+        switch (Find())
+        {
+            case Role r: Doc.Vision!.Roles!.Remove(r); break;
+            case Goal g: Doc.Vision!.Goals!.Remove(g); break;
+            case GlossaryTerm t: Doc.Glossary!.Remove(t); break;
+            case Requirement r: Doc.Requirements!.Remove(r); break;
+            case Story s: Doc.Stories!.Remove(s); break;
+            case WorkTask t: Doc.Tasks!.Remove(t); break;
+            case Decision x: Doc.Decisions!.Remove(x); break;
+            case DodItem x: Doc.DefinitionOfDone!.Remove(x); break;
+        }
+        await OnChanged.InvokeAsync();
+        await OnSelect.InvokeAsync("vision");
+    }
+
+    private void Typed(ChangeEventArgs e)
+    {
+        buffer = e.Value as string ?? "";
+        yamlDirty = buffer != Yaml;
+    }
+
+    private Task ApplyYaml()
+    {
+        yamlDirty = false;
+        return OnApplyYaml.InvokeAsync(buffer);
+    }
+
+    // Diagnostics belong to the element their path points at: "stories[3].acceptance[1].checks" is a story.
+    private static readonly Regex PathPattern = new(@"^(vision\.roles|vision\.goals|glossary|requirements|stories|tasks|decisions|definition_of_done)\[(\d+)\]");
+
+    private string? KeyOf(Diagnostic d)
+    {
+        if (d.Path is null) return null;
+        var m = PathPattern.Match(d.Path);
+        if (!m.Success) return d.Path.StartsWith("vision", StringComparison.Ordinal) || d.Path is "format" || d.Path.StartsWith("scope", StringComparison.Ordinal) ? "vision" : null;
+        var i = int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+        return m.Groups[1].Value switch
+        {
+            "vision.roles" => Doc.Vision?.Roles?.ElementAtOrDefault(i)?.Id is { } x ? $"role:{x}" : null,
+            "vision.goals" => Doc.Vision?.Goals?.ElementAtOrDefault(i)?.Id is { } x ? $"goal:{x}" : null,
+            "glossary" => Doc.Glossary?.ElementAtOrDefault(i)?.Term is { } x ? $"term:{x}" : null,
+            "requirements" => Doc.Requirements?.ElementAtOrDefault(i)?.Id is { } x ? $"req:{x}" : null,
+            "stories" => Doc.Stories?.ElementAtOrDefault(i)?.Id is { } x ? $"story:{x}" : null,
+            "tasks" => Doc.Tasks?.ElementAtOrDefault(i)?.Id is { } x ? $"task:{x}" : null,
+            "decisions" => Doc.Decisions?.ElementAtOrDefault(i)?.Id is { } x ? $"dec:{x}" : null,
+            "definition_of_done" => Doc.DefinitionOfDone?.ElementAtOrDefault(i)?.Id is { } x ? $"dod:{x}" : null,
+            _ => null,
+        };
+    }
+
+    private IEnumerable<Diagnostic> Problems(string key)
+    {
+        // A criterion's problems are its story's.
+        if (View.Split(key) is ("ac", var ac) && ac.IndexOf('/') is var slash and > 0) key = $"story:{ac[..slash]}";
+        return (Diagnostics ?? []).Where(d => KeyOf(d) == key);
+    }
+
+    private RenderFragment Marks(string key) => __builder =>
+    {
+        var p = Problems(key).ToList();
+        if (p.Count == 0) return;
+        var err = p.Any(d => d.Severity == Severity.Error);
+        <span class="mark @(err ? "err" : "warn")" title="@string.Join("\n", p.Select(d => d.Message))">@p.Count</span>
+    };
+
+    private RenderFragment Section(string title, int? count, Func<Task> add, string addTitle) => __builder =>
+    {
+        <div class="ed-sec">
+            <span>@title · @(count ?? 0)</span>
+            <button class="add" @onclick="add" title="@addTitle">+</button>
+        </div>
+    };
+
+    private RenderFragment Item(string key, string? id, string? text) => __builder =>
+    {
+        <button class="ed-item @(Selected == key ? "sel" : "")" @onclick="() => OnSelect.InvokeAsync(key)">
+            @if (id is not null) { <code>@id</code> } @text@Marks(key)
+        </button>
+    };
+
+    private RenderFragment Links(string title, IEnumerable<(string Key, string Label)> links) => __builder =>
+    {
+        var list = links.ToList();
+        <div class="fld wide">
+            <span class="fl">@title · @list.Count</span>
+            <div class="chips">
+                @foreach (var (k, label) in list)
+                {
+                    <button class="chip r" @onclick="() => OnSelect.InvokeAsync(k)">@label</button>
+                }
+            </div>
+        </div>
+    };
+}

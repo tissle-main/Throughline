@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- No package references on purpose: the scheduling core depends only on the BCL. -->
+  <PropertyGroup>
+    <RootNamespace>Throughline.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

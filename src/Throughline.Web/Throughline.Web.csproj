@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <RootNamespace>Throughline.Web</RootNamespace>
+    <!-- Ukrainian UI text only; invariant globalization keeps the download small. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Throughline.Core\Throughline.Core.csproj" />
+    <ProjectReference Include="..\Throughline.Yaml\Throughline.Yaml.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The sample ships inside the app, so the first screen needs no request. -->
+    <EmbeddedResource Include="..\..\samples\roombooking.throughline.yaml" LogicalName="sample.throughline.yaml" />
+  </ItemGroup>
+</Project>

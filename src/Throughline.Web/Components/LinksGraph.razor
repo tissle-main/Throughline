@@ -1,0 +1,312 @@
+@namespace Throughline.Web.Components
+@inject IJSRuntime JS
+@* The chain of the file: roles, goals, requirements, stories, criteria, tasks and decisions, one column per kind.
+   Lines are hidden until a node is hovered or clicked; then its whole chain shows — up to the goals it serves and
+   down to the tasks that do it. A second click on the same node opens its details. *@
+
+<div class="lg">
+    <div class="bar ctl">
+        @foreach (var (type, label) in TypeNames)
+        {
+            <label class="chk"><input type="checkbox" checked="@types.Contains(type)" @onchange="() => Toggle(type)" /> @label</label>
+        }
+        <label class="chk names"><input type="checkbox" checked="@titles" @onchange="() => { titles = !titles; Layout(); Activate(); }" /> Назви</label>
+        <span class="mut small hint">@Hint</span>
+    </div>
+
+    <div class="lg-scroll" @onmouseleave="() => Hover(null)">
+        <svg width="@Svg.N(W)" height="@Svg.N(H)" viewBox="0 0 @Svg.N(W) @Svg.N(H)" role="img" aria-label="Ланцюг зв'язків">
+            @foreach (var (col, x) in columnX)
+            {
+                <g><text x="@Svg.N(x)" y="18" class="t-mut">@ColumnNames[col]</text></g>
+            }
+            <rect class="lg-bg" x="0" y="0" width="@Svg.N(W)" height="@Svg.N(H)" @onclick="Clear" @onmouseover="() => Hover(null)" />
+            @foreach (var e in activeEdges)
+            {
+                <path d="@EdgePath(e)" class="le le-@e.Kind"><title>@EdgeTitle(e)</title></path>
+            }
+            @foreach (var n in shown)
+            {
+                var (x, y) = pos[n.Key];
+                <g class="ln-node ln-@n.Type @NodeClass(n)" tabindex="0" role="button" aria-pressed="@(n.Key == marked ? "true" : "false")"
+                   aria-label="@($"{n.Label} {n.Title}")" @onclick="() => Click(n.Key)" @onmouseover="() => Hover(n.Key)" @onkeydown="e => Key(e, n.Key)">
+                    <title>@n.Label · @n.Title</title>
+                    <rect x="@Svg.N(x)" y="@Svg.N(y)" width="@Svg.N(ColW(n.Col))" height="@Svg.N(NodeH)" rx="4" />
+                    <text x="@Svg.N(x + Pad)" y="@Svg.N(y + NodeH / 2 + 4.3)"><tspan class="lid">@n.Label</tspan>@if (titles)
+                    {<tspan dx="6">@Short(n.Title, n.Label.Length)</tspan>}</text>
+                </g>
+            }
+        </svg>
+    </div>
+
+    <div class="legend lg-legend">
+        <span><i class="le-sw le-why"></i>навіщо: роль, ціль</span>
+        <span><i class="le-sw le-has"></i>критерій історії</span>
+        <span><i class="le-sw le-checks"></i>критерій перевіряє вимогу</span>
+        <span><i class="le-sw le-covers"></i>задача закриває критерій</span>
+        <span><i class="le-sw le-serves"></i>задача служить вимозі</span>
+        <span><i class="le-sw le-wait"></i>чекає на рішення</span>
+        <span><i class="sw gap"></i>розрив: не заплановано чи нічим не перевірено</span>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ThroughlineDocument Document { get; set; } = default!;
+
+    /// <summary>The selected element as a view key: "story:US-08", "req:REQ-016", "ac:US-08/AC-3"…</summary>
+    [Parameter] public string? Focus { get; set; }
+    [Parameter] public EventCallback<string> OnFocus { get; set; }
+
+    private sealed record Node(string Key, string Type, int Col, string Label, string Title, int Order, bool Gap);
+
+    /// <summary>Edges run down the chain: from why to how.</summary>
+    private sealed record Edge(string From, string To, string Kind);
+
+    private static readonly (string Type, string Label)[] TypeNames =
+        [("role", "Ролі"), ("goal", "Цілі"), ("req", "Вимоги"), ("story", "Історії"), ("ac", "Критерії"), ("task", "Задачі"), ("dec", "Рішення")];
+    private static readonly string[] ColumnNames = ["Ролі", "Цілі", "Вимоги", "Історії", "Критерії приймання", "Задачі", "Рішення"];
+
+    // Compact like a table: boxes as wide as the longest id of their column; titles only on demand.
+    private const double NodeH = 22, Gap = 4, ColGap = 44, Top = 28, Left = 24, Pad = 7, TitleW = 260;
+    private const string IdFont = "700 12.5px Literata, Georgia, serif";
+
+    private readonly HashSet<string> types = [.. TypeNames.Select(t => t.Type)];
+    private bool titles;
+    private Dictionary<int, double> idWidth = [];
+    private ThroughlineDocument? measured;
+
+    // marked: the node clicked once (its chain stays shown); hover previews another node's chain.
+    private string? marked, hover, lastFocus;
+    private string? Active => hover ?? marked;
+    private List<Edge> activeEdges = [];
+    private HashSet<string> traced = [];
+
+    private Dictionary<string, Node> nodes = [];
+    private List<Edge> edges = [];
+    private List<Node> shown = [];
+    private List<Edge> shownEdges = [];
+    private readonly Dictionary<string, (double X, double Y)> pos = [];
+    private List<(int Col, double X)> columnX = [];
+    private double W, H;
+
+    // Until the browser measures the ids, guess from their length.
+    private double ColW(int col) => titles ? TitleW :
+        (idWidth.TryGetValue(col, out var w) ? w : nodes.Values.Where(n => n.Col == col).Select(n => n.Label.Length * 7.8).DefaultIfEmpty(60).Max()) + 2 * Pad;
+
+    protected override void OnParametersSet()
+    {
+        // The node chosen elsewhere (the panel, the editor, the URL) is the marked one.
+        if (Focus != lastFocus) marked = lastFocus = Focus;
+        Build();
+        Layout();
+        Activate();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (measured == Document) return;
+        measured = Document;
+        var widths = new Dictionary<int, double>();
+        foreach (var col in nodes.Values.GroupBy(n => n.Col))
+            widths[col.Key] = Math.Ceiling(await JS.InvokeAsync<double>("throughline.textWidth", col.Select(n => n.Label).ToArray(), IdFont));
+        idWidth = widths;
+        Layout();
+        Activate();
+        StateHasChanged();
+    }
+
+    private string Hint =>
+        Active is { } a && nodes.TryGetValue(a, out var n)
+            ? $"{n.Label} · {n.Title}" + (a == marked && a != Focus ? " — натисніть ще раз, щоб відкрити опис" : "")
+            : "Наведіть на вузол чи натисніть його, щоб побачити його ланцюг.";
+
+    private void Hover(string? key)
+    {
+        if (hover == key) return;
+        hover = key;
+        Activate();
+    }
+
+    /// <summary>The first click keeps the chain shown; a second click on the same node opens its details.</summary>
+    private Task Click(string key)
+    {
+        if (marked == key) return OnFocus.InvokeAsync(key);
+        marked = key;
+        Activate();
+        return Task.CompletedTask;
+    }
+
+    private void Clear()
+    {
+        marked = null;
+        Activate();
+    }
+
+    private void Toggle(string type)
+    {
+        if (!types.Remove(type)) types.Add(type);
+        Layout();
+        Activate();
+    }
+
+    private void Build()
+    {
+        var chain = new Chain(Document);
+        nodes = [];
+        edges = [];
+        var order = 0;
+        void AddNode(string key, string type, int col, string label, string? title, bool gap = false) =>
+            nodes.TryAdd(key, new Node(key, type, col, label, title ?? "", order++, gap));
+
+        foreach (var r in Document.Vision?.Roles ?? []) AddNode($"role:{r.Id}", "role", 0, r.Id ?? "?", r.Name);
+        foreach (var g in Document.Vision?.Goals ?? [])
+            AddNode($"goal:{g.Id}", "goal", 1, g.Id ?? "?", g.Text + (chain.IsLater(g.Id ?? "") ? " (відкладено)" : ""));
+        foreach (var r in Document.Requirements ?? [])
+            AddNode($"req:{r.Id}", "req", 2, r.Id ?? "?", r.Title,
+                gap: r.Id is not null && chain.CriteriaChecking(r.Id).Count == 0 && (r.Kind == Requirement.Functional || chain.TasksServing(r.Id).Count == 0));
+        foreach (var s in Document.Stories ?? [])
+        {
+            AddNode($"story:{s.Id}", "story", 3, s.Id ?? "?", s.Title);
+            foreach (var a in s.Acceptance ?? [])
+            {
+                var key = Chain.Key(s.Id, a.Id);
+                AddNode($"ac:{key}", "ac", 4, key, a.Text, gap: !chain.IsDeferred(s) && chain.TasksCovering(key).Count == 0);
+            }
+        }
+        foreach (var t in Document.Tasks ?? []) AddNode($"task:{t.Id}", "task", 5, t.Id ?? "?", t.Title);
+        foreach (var x in Document.Decisions ?? [])
+            AddNode($"dec:{x.Id}", "dec", 6, x.Id ?? "?", x.Question + (x.IsOpen ? " (відкрите)" : $" → {x.Choice}"));
+
+        void Link(string from, string to, string kind)
+        {
+            if (nodes.ContainsKey(from) && nodes.ContainsKey(to)) edges.Add(new Edge(from, to, kind));
+        }
+
+        foreach (var r in Document.Requirements ?? [])
+            foreach (var g in r.Goals ?? []) Link($"goal:{g}", $"req:{r.Id}", "why");
+        foreach (var s in Document.Stories ?? [])
+        {
+            var me = $"story:{s.Id}";
+            if (s.As is not null) Link($"role:{s.As}", me, "why");
+            foreach (var g in s.Goals ?? []) Link($"goal:{g}", me, "why");
+            foreach (var a in s.Acceptance ?? [])
+            {
+                var ac = $"ac:{Chain.Key(s.Id, a.Id)}";
+                Link(me, ac, "has");
+                foreach (var r in a.Checks ?? []) Link($"req:{r}", ac, "checks");
+            }
+            foreach (var x in s.Decisions ?? []) Link(me, $"dec:{x}", "wait");
+        }
+        foreach (var t in Document.Tasks ?? [])
+        {
+            var me = $"task:{t.Id}";
+            foreach (var c in t.Covers ?? []) Link($"ac:{c}", me, "covers");
+            foreach (var r in t.Requirements ?? []) Link($"req:{r}", me, "serves");
+            foreach (var x in t.Decisions ?? []) Link(me, $"dec:{x}", "wait");
+        }
+    }
+
+    private void Layout()
+    {
+        shown = nodes.Values.Where(n => types.Contains(n.Type) || n.Key == Focus).ToList();
+        var shownKeys = shown.Select(n => n.Key).ToHashSet();
+        shownEdges = edges.Where(e => shownKeys.Contains(e.From) && shownKeys.Contains(e.To)).ToList();
+
+        // Columns left to right; inside a column, order by the neighbours already placed (fewer crossings).
+        var rank = new Dictionary<string, double>();
+        var columns = shown.GroupBy(n => n.Col).OrderBy(g => g.Key).ToList();
+        var placed = new List<List<Node>>();
+        foreach (var col in columns)
+        {
+            double Bary(Node n)
+            {
+                var near = shownEdges.Where(e => e.From == n.Key || e.To == n.Key).Select(e => e.From == n.Key ? e.To : e.From)
+                    .Where(rank.ContainsKey).Select(k => rank[k]).ToList();
+                return near.Count > 0 ? near.Average() : double.MaxValue;
+            }
+            // Stories, their criteria and tasks keep the file's order: it is how people find them.
+            var ordered = (placed.Count == 0 || col.Key is 3 or 4 ? col.OrderBy(n => n.Order) : col.OrderBy(Bary).ThenBy(n => n.Order)).ToList();
+            for (var i = 0; i < ordered.Count; i++) rank[ordered[i].Key] = i;
+            placed.Add(ordered);
+        }
+
+        pos.Clear();
+        columnX = [];
+        var tallest = placed.Select(c => c.Count).DefaultIfEmpty(0).Max();
+        var x = Left;
+        for (var c = 0; c < placed.Count; c++)
+        {
+            if (c > 0) x += ColW(placed[c - 1][0].Col) + ColGap;
+            columnX.Add((placed[c][0].Col, x));
+            for (var i = 0; i < placed[c].Count; i++)
+                pos[placed[c][i].Key] = (x, Top + i * (NodeH + Gap));
+        }
+        W = x + (placed.Count > 0 ? ColW(placed[^1][0].Col) : 0) + 24;
+        H = Top + tallest * (NodeH + Gap) + 16;
+    }
+
+    /// <summary>The chain of the active node: everything above it (why) and below it (how), and the lines between.</summary>
+    private void Activate()
+    {
+        activeEdges = [];
+        traced = [];
+        if (Active is not { } a || !nodes.ContainsKey(a)) return;
+        traced.Add(a);
+        void Walk(Func<Edge, string> from, Func<Edge, string> to)
+        {
+            var frontier = new Queue<string>([a]);
+            var seen = new HashSet<string> { a };
+            while (frontier.TryDequeue(out var k))
+                foreach (var e in shownEdges.Where(e => from(e) == k))
+                {
+                    activeEdges.Add(e);
+                    if (seen.Add(to(e))) { frontier.Enqueue(to(e)); traced.Add(to(e)); }
+                }
+        }
+        Walk(e => e.To, e => e.From);   // up: why it exists
+        Walk(e => e.From, e => e.To);   // down: how it is done
+
+        // A story implements the requirements its criteria check: show them beside its criteria.
+        foreach (var ac in activeEdges.Where(e => e.Kind == "has").Select(e => e.To).ToList())
+            foreach (var e in shownEdges.Where(e => e.To == ac && e.Kind == "checks"))
+            {
+                activeEdges.Add(e);
+                traced.Add(e.From);
+            }
+    }
+
+    private string NodeClass(Node n) =>
+        (n.Key == Active ? "focus" : traced.Contains(n.Key) ? "near" : Active is not null ? "dim" : "") + (n.Gap ? " gap" : "");
+
+    private string EdgePath(Edge e)
+    {
+        var (a, b) = (pos[e.From], pos[e.To]);
+        var aw = ColW(nodes[e.From].Col);
+        if (a.X > b.X) { (a, b) = (b, a); aw = ColW(nodes[e.To].Col); }
+        double sx = a.X + aw, sy = a.Y + NodeH / 2, tx = b.X, ty = b.Y + NodeH / 2, k = Math.Max(30, (tx - sx) / 2);
+        return $"M{Svg.N(sx)},{Svg.N(sy)} C{Svg.N(sx + k)},{Svg.N(sy)} {Svg.N(tx - k)},{Svg.N(ty)} {Svg.N(tx)},{Svg.N(ty)}";
+    }
+
+    private string Label(string key) => nodes.GetValueOrDefault(key)?.Label ?? key;
+
+    private string EdgeTitle(Edge e) => $"{Label(e.From)} → {Label(e.To)}: " + e.Kind switch
+    {
+        "why" => "навіщо",
+        "has" => "критерій історії",
+        "checks" => "перевіряється критерієм",
+        "covers" => "закривається задачею",
+        "serves" => "задача служить вимозі",
+        "wait" => "чекає на рішення",
+        _ => e.Kind,
+    };
+
+    // The title fits the box after the id: about 34 characters in all.
+    private static string Short(string s, int used)
+    {
+        var room = Math.Max(4, 34 - used);
+        return s.Length <= room ? s : s[..(room - 1)] + "…";
+    }
+
+    private Task Key(KeyboardEventArgs e, string key) =>
+        e.Key is "Enter" or " " ? Click(key) : Task.CompletedTask;
+}
