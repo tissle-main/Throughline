@@ -1,0 +1,18 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore Throughline.slnx
+      - run: dotnet build Throughline.slnx --no-restore -c Release
+      - run: dotnet test Throughline.slnx --no-build -c Release --logger "console;verbosity=normal"

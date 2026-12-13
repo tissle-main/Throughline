@@ -1,0 +1,296 @@
+@implements IDisposable
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(Doc?.Vision?.Product is { } n ? $"{n} · Throughline" : "Throughline")</PageTitle>
+
+<div class="app" @onkeydown="Key">
+<header class="bar">
+    <h1>@(Doc?.Vision?.Product ?? "Throughline")</h1>
+    <nav class="seg tabs" aria-label="Вкладки">
+        @foreach (var t in new[] { View.LinksTab, View.EditorTab })
+        {
+            <button aria-pressed="@(tab == t ? "true" : "false")" @onclick="() => Go(new View(t, node))">@View.TabName(t)</button>
+        }
+    </nav>
+    @if (chain is not null)
+    {
+        <div class="figs">
+            <span><b>@chain.Stories.Count</b> @Svg.Plural(chain.Stories.Count, "історія", "історії", "історій")</span>
+            <span><b>@chain.Criteria.Count</b> @Svg.Plural(chain.Criteria.Count, "критерій", "критерії", "критеріїв")</span>
+            <span><b>@chain.Tasks.Count</b> @Svg.Plural(chain.Tasks.Count, "задача", "задачі", "задач")</span>
+            <span><b>@chain.Requirements.Count</b> @Svg.Plural(chain.Requirements.Count, "вимога", "вимоги", "вимог")</span>
+            @if (OpenDecisions > 0)
+            {
+                <span class="last"><b>@OpenDecisions</b> @Svg.Plural(OpenDecisions, "відкрите рішення", "відкриті рішення", "відкритих рішень")</span>
+            }
+        </div>
+    }
+    <div class="files">
+        <span class="mut small">@FileName</span>
+        <label class="btn">
+            Відкрити файл
+            <InputFile OnChange="OpenFile" accept=".yaml,.yml,.json" class="hidden-input" />
+        </label>
+        <button class="btn ghost" @onclick="LoadSample">Приклад</button>
+    </div>
+</header>
+
+@if (restored)
+{
+    <div class="bar notice">
+        <span>Відкрито чернетку, збережену в цьому браузері.</span>
+        <button class="btn ghost" @onclick="LoadSample">Почати з прикладу</button>
+        <button class="close" @onclick="() => restored = false" aria-label="Сховати">×</button>
+    </div>
+}
+
+<div class="main @(SideOpen ? "open" : "")">
+    <div class="stage @(tab == View.EditorTab ? "stage-editor" : "")">
+        @if (tab == View.EditorTab)
+        {
+            <Editor Doc="doc ?? new ThroughlineDocument()" Yaml="@text" Diagnostics="Result?.Diagnostics.Items" Selected="@node"
+                    CanUndo="undo.Count > 0" OnSelect="SelectKey" OnChanged="Changed" OnUndo="Undo" OnApplyYaml="ApplyYaml" />
+        }
+        else
+        {
+            @if (Result is not null && Result.Diagnostics.Items.Count > 0)
+            {
+                var errors = Result.Diagnostics.Errors.Count();
+                var warnings = Result.Diagnostics.Warnings.Count();
+                <details class="diag-box" open="@(errors > 0)">
+                    <summary>
+                        @if (errors > 0) { <b class="err">@errors @Svg.Plural(errors, "помилка", "помилки", "помилок")</b> }
+                        @if (warnings > 0) { <b class="warn">@warnings @Svg.Plural(warnings, "розрив", "розриви", "розривів") у ланцюгу</b> }
+                        <span class="mut">— відкрийте редактор, щоб побачити їх біля елементів</span>
+                    </summary>
+                    <ul class="diag">
+                        @foreach (var d in Result.Diagnostics.Items)
+                        {
+                            <li class="@(d.Severity == Severity.Error ? "err" : "warn")">
+                                @if (d.Path is not null) { <code>@d.Path</code> }
+                                @d.Message
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+
+            @if (Doc is not null)
+            {
+                <LinksGraph Document="Doc" Focus="@node" OnFocus="SelectKey" />
+            }
+            else
+            {
+                <p class="mut empty">Відкрийте файл .throughline.yaml або .throughline.json.</p>
+            }
+        }
+    </div>
+
+    @if (SideOpen && chain is not null)
+    {
+        <aside class="side" aria-label="Опис">
+            <div class="side-nav">
+                @if (trail.Previous is { } back)
+                {
+                    <button class="nav" @onclick="Back" title="Назад (Alt+←)">← @back.Describe()</button>
+                }
+                @if (trail.Next is { } fwd)
+                {
+                    <button class="nav" @onclick="Forward" title="Вперед (Alt+→)">@fwd.Describe() →</button>
+                }
+                <button class="nav" @onclick="() => Go(new View(View.EditorTab, node))" title="Відкрити в редакторі">Редагувати</button>
+                <button class="close" @onclick="Close" title="Закрити (Esc)" aria-label="Закрити панель">×</button>
+            </div>
+            <DetailPanel Chain="chain" Node="@node" OnSelect="SelectKey" />
+        </aside>
+    }
+</div>
+</div>
+
+@code {
+    // The document being edited is the source; Result is it checked after every change, chain its links.
+    private ThroughlineDocument? doc;
+    private LoadResult? Result;
+    private Chain? chain;
+    private ThroughlineDocument? Doc => Result?.Document ?? doc;
+    private string? FileName;
+    private string text = "";
+    private readonly Stack<string> undo = new();
+    private bool restored;
+    private string? node;
+    private string tab = View.LinksTab;
+    private readonly Trail trail = new();
+    private bool navigating;
+
+    // The panel follows clicks on the links tab; the editor has its own form.
+    private bool SideOpen => tab == View.LinksTab && node is not null && chain is not null;
+
+    private int OpenDecisions => chain?.Decisions.Values.Count(d => d.IsOpen) ?? 0;
+
+    protected override void OnInitialized()
+    {
+        Show(Sample(), SampleName, keepUrl: true, save: false);
+        // A link can open a tab and an element directly: ?tab=editor&node=story:US-08.
+        var view = ViewFromUri(Nav.Uri);
+        ShowView(view);
+        trail.Reset(view);
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        // The draft kept in this browser wins over the sample: it is what the user was editing.
+        var draft = await JS.InvokeAsync<Draft?>("throughline.loadDraft");
+        if (draft is { Text.Length: > 0 } && draft.Text != text)
+        {
+            Show(draft.Text, string.IsNullOrEmpty(draft.Name) ? null : draft.Name, keepUrl: true, save: false);
+            ShowView(ViewFromUri(Nav.Uri));
+            restored = true;
+            StateHasChanged();
+        }
+    }
+
+    private sealed record Draft(string Text, string? Name);
+
+    private const string SampleName = "roombooking.throughline.yaml";
+
+    private static string Sample()
+    {
+        using var s = typeof(App).Assembly.GetManifestResourceStream("sample.throughline.yaml")!;
+        using var r = new StreamReader(s);
+        return r.ReadToEnd();
+    }
+
+    private void LoadSample()
+    {
+        restored = false;
+        Remember();
+        Show(Sample(), SampleName);
+    }
+
+    private async Task OpenFile(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            using var r = new StreamReader(e.File.OpenReadStream(maxAllowedSize: 4 * 1024 * 1024));
+            var content = await r.ReadToEndAsync();
+            Remember();
+            Show(content, e.File.Name);
+        }
+        catch (IOException ex)
+        {
+            var d = new Diagnostics();
+            d.Error("read", $"Не вдалося прочитати файл: {ex.Message}");
+            Result = new LoadResult(null, null, d);
+        }
+    }
+
+    /// <summary>Replaces the document with a text: a file, the sample, the draft or the YAML panel of the editor.</summary>
+    private void Show(string content, string? name, bool keepUrl = false, bool save = true)
+    {
+        text = content;
+        FileName = name;
+        Result = DocumentYaml.Load(content, name);
+        doc = Result.Document;
+        chain = Result.Chain ?? (doc is null ? null : new Chain(doc));
+        node = null;
+        trail.Reset(new View(tab));
+        if (save) _ = JS.InvokeVoidAsync("throughline.saveDraft", content, name ?? "");
+        // A new file starts a new path; the old ids mean nothing in it.
+        if (!keepUrl) Go(new View(tab), replace: true);
+    }
+
+    /// <summary>The editor changed the document: check it again, rewrite the text, keep the draft.</summary>
+    private void Changed()
+    {
+        if (doc is null) return;
+        Remember();
+        Result = DocumentLoader.FromJson(DocumentJson.Write(doc));
+        chain = Result.Chain ?? new Chain(doc);
+        text = DocumentYamlWriter.Write(doc);
+        _ = JS.InvokeVoidAsync("throughline.saveDraft", text, FileName ?? "");
+    }
+
+    private void Remember()
+    {
+        if (undo.Count == 0 || undo.Peek() != text) undo.Push(text);
+    }
+
+    private void Undo()
+    {
+        if (undo.Count == 0) return;
+        var previous = undo.Pop();
+        var view = Current;
+        Show(previous, FileName, keepUrl: true);
+        ShowView(view);
+    }
+
+    private void ApplyYaml(string yaml)
+    {
+        Remember();
+        var view = Current;
+        Show(yaml, FileName, keepUrl: true);
+        ShowView(view);
+    }
+
+    /// <summary>Selection by key from the graph, the panel or the editor.</summary>
+    private void SelectKey(string key) => Go(new View(tab, key));
+
+    private void Close() => Go(new View(tab));
+
+    /// <summary>Every move between tabs and elements is a browser history entry, so Back returns along the path.</summary>
+    private void Go(View view, bool replace = false)
+    {
+        if (view == Current && !replace) return;
+        navigating = !replace;
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["tab"] = view.Tab == View.LinksTab ? null : view.Tab,
+            ["node"] = view.Node,
+            ["task"] = null,
+            ["req"] = null,
+        }), replace: replace);
+    }
+
+    private async Task Back() => await JS.InvokeVoidAsync("history.back");
+
+    private async Task Forward() => await JS.InvokeVoidAsync("history.forward");
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        var view = ViewFromUri(e.Location);
+        if (navigating) trail.Push(view);
+        else trail.Moved(view);
+        navigating = false;
+        ShowView(view);
+        StateHasChanged();
+    }
+
+    private View Current => new(tab, node);
+
+    private void ShowView(View view)
+    {
+        tab = view.Tab;
+        node = view.Node;
+    }
+
+    private static View ViewFromUri(string uri)
+    {
+        var query = new Uri(uri).Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Split('=', 2))
+            .GroupBy(p => Uri.UnescapeDataString(p[0]))
+            .ToDictionary(g => g.Key, g => g.Last() is var p && p.Length > 1 ? Uri.UnescapeDataString(p[1]) : "");
+        string? Get(string key) => query.GetValueOrDefault(key) is { Length: > 0 } v ? v : null;
+        var tab = Get("tab") == View.EditorTab ? View.EditorTab : View.LinksTab;
+        return new View(tab, Get("node"));
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+
+    private void Key(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && tab != View.EditorTab) Close();
+    }
+}

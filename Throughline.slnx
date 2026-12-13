@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Throughline.Core/Throughline.Core.csproj" />
+    <Project Path="src/Throughline.Web/Throughline.Web.csproj" />
+    <Project Path="src/Throughline.Yaml/Throughline.Yaml.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Throughline.Core.Tests/Throughline.Core.Tests.csproj" />
+  </Folder>
+</Solution>
