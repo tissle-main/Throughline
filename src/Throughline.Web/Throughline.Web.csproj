@@ -13,7 +13,7 @@
     <ProjectReference Include="..\Throughline.Yaml\Throughline.Yaml.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The sample ships inside the app, so the first screen needs no request. -->
-    <EmbeddedResource Include="..\..\samples\roombooking.throughline.yaml" LogicalName="sample.throughline.yaml" />
+    <!-- The sample folder ships inside the app, so the first screen needs no request. -->
+    <EmbeddedResource Include="..\..\samples\roombooking\**\*.yaml" LogicalName="sample/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

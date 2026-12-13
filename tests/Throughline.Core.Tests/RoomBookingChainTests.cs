@@ -54,7 +54,7 @@ public class RoomBookingChainTests
         var c = Chain();
         Assert.Equal(["US-09.1", "US-13.1", "US-14.1"], c.TasksCovering("US-14/AC-1").Select(t => t.Id));
         Assert.Equal(["US-09", "US-14"], c.StoriesOf(c.Tasks["US-09.1"]).Select(s => s.Id));
-        Assert.Equal(["US-08.1", "US-08.2", "F-1.1", "F-1.2"], c.TasksOf(c.Stories["US-08"]).Select(t => t.Id));
+        Assert.Equal(["F-1.1", "F-1.2", "US-08.1", "US-08.2"], c.TasksOf(c.Stories["US-08"]).Select(t => t.Id));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class RoomBookingChainTests
     {
         var c = Chain();
         Assert.All(c.Decisions.Values, d => Assert.True(d.IsOpen));
-        Assert.Equal(["US-08.2", "D-1.3"], c.WaitingFor("DEC-02"));
+        Assert.Equal(["D-1.3", "US-08.2"], c.WaitingFor("DEC-02"));
         Assert.Equal(["DEC-01"], c.OpenDecisions(c.Stories["US-04"].Decisions));
     }
 

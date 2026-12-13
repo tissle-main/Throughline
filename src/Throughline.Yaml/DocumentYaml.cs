@@ -43,4 +43,26 @@ public static class DocumentYaml
         var json = ToJson(text, d);
         return json is null ? new LoadResult(null, null, d) : DocumentLoader.Finish(DocumentJson.Parse(json, d), d);
     }
+
+    /// <summary>
+    /// Loads a document from its files: one file, or a folder (project.yaml, stories/…, tasks/…; spec: "Зберігання").
+    /// Paths are relative to the folder.
+    /// </summary>
+    public static LoadResult LoadFiles(IReadOnlyList<(string Path, string Text)> files)
+    {
+        if (files.Count == 1 && !DocumentFolder.IsFolder([files[0].Path]))
+            return Load(files[0].Text, files[0].Path);
+        var d = new Diagnostics();
+        var paths = DocumentFolder.Normalize([.. files.Select(f => f.Path)]);
+        var json = new List<(string, string?)>();
+        for (var i = 0; i < files.Count; i++)
+        {
+            var (path, text) = (paths[i], files[i].Text);
+            if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) { json.Add((path, text)); continue; }
+            var own = new Diagnostics();
+            json.Add((path, ToJson(text, own)));
+            d.AddRange(own.Items.Select(x => x with { File = path }));
+        }
+        return DocumentFolder.Load(json, d);
+    }
 }

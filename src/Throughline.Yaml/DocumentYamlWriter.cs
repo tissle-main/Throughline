@@ -23,15 +23,46 @@ public static partial class DocumentYamlWriter
 
     private const int FlowLimit = 110;
 
-    public static string Write(ThroughlineDocument doc)
+    public static string Write(ThroughlineDocument doc) =>
+        WriteRoot(JsonSerializer.SerializeToNode(doc, DocumentJson.WriteOptions)!.AsObject(), null, sections: true);
+
+    /// <summary>
+    /// The document as a folder (spec: "Зберігання"): file path → text. A story or a task is a file of its own,
+    /// named by its id; the folder is read back by DocumentYaml.LoadFiles.
+    /// </summary>
+    public static SortedDictionary<string, string> WriteFolder(ThroughlineDocument doc)
     {
         var root = JsonSerializer.SerializeToNode(doc, DocumentJson.WriteOptions)!.AsObject();
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        JsonNode? Take(string key)
+        {
+            var value = root[key];
+            root.Remove(key);
+            return value;
+        }
+        var requirements = Take("requirements");
+        var decisions = Take("decisions");
+        var stories = Take("stories") as JsonArray;
+        var tasks = Take("tasks") as JsonArray;
+        files[DocumentFolder.Project] = WriteRoot(root, null, sections: true);
+        if (requirements is not null) files[DocumentFolder.Requirements] = WriteRoot(new JsonObject { ["requirements"] = requirements.DeepClone() }, null, sections: true);
+        if (decisions is not null) files[DocumentFolder.Decisions] = WriteRoot(new JsonObject { ["decisions"] = decisions.DeepClone() }, null, sections: true);
+        foreach (var s in stories ?? [])
+            if (s is JsonObject o) files[$"{DocumentFolder.Stories}{o["id"]?.GetValue<string>()}.yaml"] = WriteRoot(o, null, sections: false);
+        foreach (var t in tasks ?? [])
+            if (t is JsonObject o) files[$"{DocumentFolder.Tasks}{o["id"]?.GetValue<string>()}.yaml"] = WriteRoot(o, TaskOrder, sections: false);
+        return files;
+    }
+
+    /// <param name="sections">A blank line before every list or object at the top: the layout of a whole document.</param>
+    private static string WriteRoot(JsonObject root, string[]? order, bool sections)
+    {
         var sb = new StringBuilder();
         var first = true;
-        foreach (var (key, value) in root)
+        foreach (var (key, value) in Ordered(root, order))
         {
             if (value is null) continue;
-            if (!first && value is JsonArray or JsonObject) sb.Append('\n');
+            if (sections && !first && value is JsonArray or JsonObject) sb.Append('\n');
             first = false;
             WriteEntry(sb, key, value, 0, key is "stories");
         }

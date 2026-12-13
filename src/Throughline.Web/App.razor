@@ -27,11 +27,16 @@
         </div>
     }
     <div class="files">
-        <span class="mut small">@FileName</span>
+        <span class="mut small" title="@(folder ? $"Тека: {files.Count} файлів" : null)">@FileName</span>
         <label class="btn">
-            Відкрити файл
-            <InputFile OnChange="OpenFile" accept=".yaml,.yml,.json" class="hidden-input" />
+            Відкрити теку
+            <input type="file" webkitdirectory multiple class="hidden-input" @ref="folderInput" @onchange="() => Open(folderInput)" />
         </label>
+        <label class="btn ghost">
+            Файл
+            <input type="file" accept=".yaml,.yml,.json" class="hidden-input" @ref="fileInput" @onchange="() => Open(fileInput)" />
+        </label>
+        <button class="btn ghost" @onclick="Download" disabled="@(files.Count == 0)" title="@(folder ? "Тека архівом .zip" : "Файл YAML")">Завантажити</button>
         <button class="btn ghost" @onclick="LoadSample">Приклад</button>
     </div>
 </header>
@@ -49,7 +54,7 @@
     <div class="stage @(tab == View.EditorTab ? "stage-editor" : "")">
         @if (tab == View.EditorTab)
         {
-            <Editor Doc="doc ?? new ThroughlineDocument()" Yaml="@text" Diagnostics="Result?.Diagnostics.Items" Selected="@node"
+            <Editor Doc="doc ?? new ThroughlineDocument()" Yaml="@YamlOf(node)" YamlFile="@FileOf(node)" Diagnostics="Result?.Diagnostics.Items" Selected="@node"
                     CanUndo="undo.Count > 0" OnSelect="SelectKey" OnChanged="Changed" OnUndo="Undo" OnApplyYaml="ApplyYaml" />
         }
         else
@@ -68,6 +73,7 @@
                         @foreach (var d in Result.Diagnostics.Items)
                         {
                             <li class="@(d.Severity == Severity.Error ? "err" : "warn")">
+                                @if (d.File is not null) { <code>@d.File</code> }
                                 @if (d.Path is not null) { <code>@d.Path</code> }
                                 @d.Message
                             </li>
@@ -119,7 +125,11 @@
     private Chain? chain;
     private ThroughlineDocument? Doc => Result?.Document ?? doc;
     private string? FileName;
-    private string text = "";
+
+    // The document as it is stored: one file, or the files of a folder (spec: "Зберігання").
+    private List<FileText> files = [];
+    private bool folder;
+    private ElementReference folderInput, fileInput;
     private readonly Stack<string> undo = new();
     private bool restored;
     private string? node;
@@ -147,9 +157,9 @@
         if (!firstRender) return;
         // The draft kept in this browser wins over the sample: it is what the user was editing.
         var draft = await JS.InvokeAsync<Draft?>("throughline.loadDraft");
-        if (draft is { Text.Length: > 0 } && draft.Text != text)
+        if (draft is { Text.Length: > 0 } && Snapshot(files) != draft.Text && Restore(draft.Text) is { Count: > 0 } saved)
         {
-            Show(draft.Text, string.IsNullOrEmpty(draft.Name) ? null : draft.Name, keepUrl: true, save: false);
+            Show(saved, string.IsNullOrEmpty(draft.Name) ? null : draft.Name, keepUrl: true, save: false);
             ShowView(ViewFromUri(Nav.Uri));
             restored = true;
             StateHasChanged();
@@ -158,13 +168,29 @@
 
     private sealed record Draft(string Text, string? Name);
 
-    private const string SampleName = "roombooking.throughline.yaml";
+    /// <summary>A file of the document: its path in the folder (or its name) and its text.</summary>
+    private sealed record FileText(string Path, string Text);
 
-    private static string Sample()
+    private static string Snapshot(List<FileText> files) => System.Text.Json.JsonSerializer.Serialize(files);
+
+    /// <summary>The files of a snapshot; a draft saved before folders were supported is the text of one file.</summary>
+    private static List<FileText>? Restore(string snapshot)
     {
-        using var s = typeof(App).Assembly.GetManifestResourceStream("sample.throughline.yaml")!;
-        using var r = new StreamReader(s);
-        return r.ReadToEnd();
+        try { return System.Text.Json.JsonSerializer.Deserialize<List<FileText>>(snapshot); }
+        catch (System.Text.Json.JsonException) { return [new FileText("draft.throughline.yaml", snapshot)]; }
+    }
+
+    private const string SampleName = "roombooking";
+
+    /// <summary>The sample folder ships inside the app as resources named "sample/stories/US-08.yaml".</summary>
+    private static List<FileText> Sample()
+    {
+        var assembly = typeof(App).Assembly;
+        return [.. assembly.GetManifestResourceNames().Where(n => n.StartsWith("sample/", StringComparison.Ordinal)).Order(StringComparer.Ordinal).Select(n =>
+        {
+            using var r = new StreamReader(assembly.GetManifestResourceStream(n)!);
+            return new FileText(n["sample/".Length..].Replace('\\', '/'), r.ReadToEnd());
+        })];
     }
 
     private void LoadSample()
@@ -174,69 +200,110 @@
         Show(Sample(), SampleName);
     }
 
-    private async Task OpenFile(InputFileChangeEventArgs e)
+    /// <summary>A folder or a file chosen in the browser; a folder keeps the paths of its files.</summary>
+    private async Task Open(ElementReference input)
     {
-        try
-        {
-            using var r = new StreamReader(e.File.OpenReadStream(maxAllowedSize: 4 * 1024 * 1024));
-            var content = await r.ReadToEndAsync();
-            Remember();
-            Show(content, e.File.Name);
-        }
-        catch (IOException ex)
-        {
-            var d = new Diagnostics();
-            d.Error("read", $"Не вдалося прочитати файл: {ex.Message}");
-            Result = new LoadResult(null, null, d);
-        }
+        var picked = await JS.InvokeAsync<List<FileText>>("throughline.readFiles", input);
+        var texts = picked.Where(f => f.Path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || f.Path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase)
+                                   || f.Path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (texts.Count == 0) return;
+        var name = texts.Count == 1 ? texts[0].Path : texts[0].Path.Split('/')[0];
+        Remember();
+        Show(texts, name);
     }
 
-    /// <summary>Replaces the document with a text: a file, the sample, the draft or the YAML panel of the editor.</summary>
-    private void Show(string content, string? name, bool keepUrl = false, bool save = true)
+    /// <summary>Replaces the document with files: a file, a folder, the sample, the draft, or an undo.</summary>
+    private void Show(List<FileText> content, string? name, bool keepUrl = false, bool save = true)
     {
-        text = content;
+        Result = DocumentYaml.LoadFiles([.. content.Select(f => (f.Path, f.Text))]);
+        folder = DocumentFolder.IsFolder(content.Select(f => f.Path));
+        files = folder ? [.. DocumentFolder.Normalize([.. content.Select(f => f.Path)]).Zip(content, (p, f) => new FileText(p, f.Text))] : content;
         FileName = name;
-        Result = DocumentYaml.Load(content, name);
         doc = Result.Document;
         chain = Result.Chain ?? (doc is null ? null : new Chain(doc));
         node = null;
         trail.Reset(new View(tab));
-        if (save) _ = JS.InvokeVoidAsync("throughline.saveDraft", content, name ?? "");
-        // A new file starts a new path; the old ids mean nothing in it.
+        if (save) SaveDraft();
+        // A new document starts a new path; the old ids mean nothing in it.
         if (!keepUrl) Go(new View(tab), replace: true);
     }
 
-    /// <summary>The editor changed the document: check it again, rewrite the text, keep the draft.</summary>
+    private void SaveDraft() => _ = JS.InvokeVoidAsync("throughline.saveDraft", Snapshot(files), FileName ?? "");
+
+    /// <summary>The editor changed the document: write its files again, check them, keep the draft.</summary>
     private void Changed()
     {
         if (doc is null) return;
         Remember();
-        Result = DocumentLoader.FromJson(DocumentJson.Write(doc));
+        files = folder
+            ? [.. DocumentYamlWriter.WriteFolder(doc).Select(f => new FileText(f.Key, f.Value))]
+            : [new FileText(files.FirstOrDefault()?.Path ?? "project.throughline.yaml", DocumentYamlWriter.Write(doc))];
+        Result = DocumentYaml.LoadFiles([.. files.Select(f => (f.Path, f.Text))]);
         chain = Result.Chain ?? new Chain(doc);
-        text = DocumentYamlWriter.Write(doc);
-        _ = JS.InvokeVoidAsync("throughline.saveDraft", text, FileName ?? "");
+        SaveDraft();
     }
 
     private void Remember()
     {
-        if (undo.Count == 0 || undo.Peek() != text) undo.Push(text);
+        var now = Snapshot(files);
+        if (files.Count > 0 && (undo.Count == 0 || undo.Peek() != now)) undo.Push(now);
     }
 
     private void Undo()
     {
-        if (undo.Count == 0) return;
-        var previous = undo.Pop();
+        if (undo.Count == 0 || Restore(undo.Pop()) is not { } previous) return;
         var view = Current;
         Show(previous, FileName, keepUrl: true);
         ShowView(view);
     }
 
+    /// <summary>The file that holds an element: in a folder, its own file; otherwise the one file.</summary>
+    private string FileOf(string? key)
+    {
+        if (!folder) return files.FirstOrDefault()?.Path ?? "";
+        var (type, id) = key is null ? ("", "") : View.Split(key);
+        var path = type switch
+        {
+            "story" => $"{DocumentFolder.Stories}{id}.yaml",
+            "ac" when id.IndexOf('/') is var i and > 0 => $"{DocumentFolder.Stories}{id[..i]}.yaml",
+            "task" => $"{DocumentFolder.Tasks}{id}.yaml",
+            "req" => DocumentFolder.Requirements,
+            "dec" => DocumentFolder.Decisions,
+            _ => DocumentFolder.Project,
+        };
+        return files.Any(f => f.Path == path) ? path : DocumentFolder.Project;
+    }
+
+    private string YamlOf(string? key) => files.FirstOrDefault(f => f.Path == FileOf(key))?.Text ?? "";
+
+    /// <summary>The YAML panel of the editor replaced the text of one file.</summary>
     private void ApplyYaml(string yaml)
     {
         Remember();
         var view = Current;
-        Show(yaml, FileName, keepUrl: true);
+        var path = FileOf(node);
+        var changed = files.Select(f => f.Path == path ? f with { Text = yaml } : f).ToList();
+        Show(changed, FileName, keepUrl: true);
         ShowView(view);
+    }
+
+    /// <summary>The document as the user keeps it: a folder as a .zip archive, one file as it is.</summary>
+    private async Task Download()
+    {
+        if (!folder)
+        {
+            var one = files[0];
+            await JS.InvokeVoidAsync("throughline.download", one.Path, Convert.ToBase64String(new System.Text.UTF8Encoding(false).GetBytes(one.Text)), "application/yaml");
+            return;
+        }
+        using var buffer = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(buffer, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var f in files)
+            {
+                using var w = new StreamWriter(zip.CreateEntry($".throughline/{f.Path}").Open(), new System.Text.UTF8Encoding(false));
+                await w.WriteAsync(f.Text);
+            }
+        await JS.InvokeVoidAsync("throughline.download", $"{FileName ?? "throughline"}.zip", Convert.ToBase64String(buffer.ToArray()), "application/zip");
     }
 
     /// <summary>Selection by key from the graph, the panel or the editor.</summary>

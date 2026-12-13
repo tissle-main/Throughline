@@ -13,7 +13,7 @@
     <ProjectReference Include="..\..\src\Throughline.Yaml\Throughline.Yaml.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\samples\*.throughline.yaml" Link="samples\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\samples\**\*.yaml" Link="samples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
