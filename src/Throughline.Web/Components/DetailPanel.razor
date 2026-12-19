@@ -134,7 +134,7 @@
                         <ul class="opts">
                             @foreach (var t in marked)
                             {
-                                <li class="@(t.Outcome == TestOutcome.Failed ? "gap" : "")"><code>@t.Test</code> <span class="mut">@t.File:@t.Line@(t.Outcome is { } o ? $" · {o}" : "")</span></li>
+                                <li class="@(t.Outcome == TestOutcome.Failed ? "gap" : "")"><code>@t.Test</code> <span class="mut">@t.File:@t.Line@(t.Outcome is { } outcome ? $" · {outcome}" : "")</span></li>
                             }
                         </ul>
                     }
