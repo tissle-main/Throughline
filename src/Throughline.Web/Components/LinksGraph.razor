@@ -88,7 +88,8 @@
         }
         foreach (var t in doc.Tasks ?? []) Add($"task:{t.Id}", "task", 5, t.Id ?? "?", t.Title);
         foreach (var x in doc.Decisions ?? [])
-            Add($"dec:{x.Id}", "dec", 6, x.Id ?? "?", x.Question + (x.IsOpen ? " (відкрите)" : $" → {x.Choice}"));
+            Add($"dec:{x.Id}", "dec", 6, x.Id ?? "?", x.Question + (Chain.SupersededBy.TryGetValue(x.Id ?? "", out var by) ? $" (замінено: {by})"
+                : x.IsOpen ? " (відкрите)" : $" → {x.Choice}"));
 
         foreach (var r in doc.Requirements ?? [])
             foreach (var g in r.Goals ?? []) Link($"goal:{g}", $"req:{r.Id}", "why", "навіщо");

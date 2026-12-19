@@ -142,17 +142,35 @@ public sealed class WorkTask
     public List<string>? Decisions { get; set; }
 }
 
-/// <summary>A question neither the vision nor the requirements answer. Open while <see cref="Choice"/> is empty.</summary>
+/// <summary>
+/// A question neither the vision nor the requirements answer, kept as a short decision record: the question and
+/// its context, the options, who decides, what was chosen and why. Open while <see cref="Choice"/> is empty.
+/// A decision is never rewritten once work depends on it: a new decision <see cref="Supersedes"/> it.
+/// </summary>
 public sealed class Decision
 {
     public string? Id { get; set; }
     public string? Question { get; set; }
+
+    /// <summary>The context: why the question comes up and what is at stake.</summary>
+    public string? Description { get; set; }
     public List<string>? Options { get; set; }
     public string? Owner { get; set; }
 
+    /// <summary>Who decides when the owners of the work it touches do not agree.</summary>
+    public string? EscalateTo { get; set; }
+
     [JsonPropertyName("decision")]
     public string? Choice { get; set; }
-    public string? Description { get; set; }
+
+    /// <summary>Why this option was chosen over the others.</summary>
+    public string? Rationale { get; set; }
+
+    /// <summary>What follows from the choice: what becomes easier, harder, or has to be done.</summary>
+    public string? Consequences { get; set; }
+
+    /// <summary>The decision this one replaces; the replaced one stays as history.</summary>
+    public string? Supersedes { get; set; }
 
     [JsonIgnore]
     public bool IsOpen => string.IsNullOrWhiteSpace(Choice);

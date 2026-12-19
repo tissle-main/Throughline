@@ -55,6 +55,15 @@ public class EditsTests
     }
 
     [Fact]
+    public void RenamingADecisionRenamesTheDecisionThatReplacesIt()
+    {
+        var doc = Doc();
+        doc.Decisions!.Add(new Decision { Id = "DEC-09", Question = "Нове питання", Supersedes = "DEC-02" });
+        DocumentEdits.RenameDecision(doc, "DEC-02", "DEC-20");
+        Assert.Equal("DEC-20", doc.Decisions.Single(x => x.Id == "DEC-09").Supersedes);
+    }
+
+    [Fact]
     public void RenamingADodItemRenamesTasks()
     {
         var doc = Doc();

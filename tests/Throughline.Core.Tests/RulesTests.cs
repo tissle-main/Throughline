@@ -267,4 +267,58 @@ public class RulesTests
         var r = Load(Vision, Story, "decisions: [{ id: DEC-1, question: Як саме }]", Task.Replace("covers:", "decisions: [DEC-1], covers:"));
         Assert.Empty(r.Chain!.Schedule!.Ready(new HashSet<string>()));
     }
+
+    private const string TaskWaitingForDec1 = """
+        tasks:
+          - { id: T-1, title: Задача, covers: [US-1/AC-1], decisions: [DEC-1] }
+        """;
+
+    [Fact]
+    public void DecisionWithoutRationale()
+    {
+        var r = Load(Vision, Story, TaskWaitingForDec1, "decisions: [{ id: DEC-1, question: Як саме, decision: Так }]");
+        var w = Assert.Single(r.Diagnostics.Warnings);
+        Assert.Equal("no-rationale", w.Code);
+        Assert.Equal("decisions[0].rationale", w.Path);
+        Assert.Empty(Load(Vision, Story, TaskWaitingForDec1, "decisions: [{ id: DEC-1, question: Як саме, decision: Так, rationale: Простіше }]").Diagnostics.Items);
+    }
+
+    [Fact]
+    public void SupersededDecisionIsHistoryNotAWait()
+    {
+        var r = Load(Vision, Story, TaskWaitingForDec1, """
+            decisions:
+              - { id: DEC-1, question: Як саме }
+              - { id: DEC-2, question: Як саме тепер, supersedes: DEC-1 }
+            """);
+        Assert.True(r.Success);
+        var w = Assert.Single(r.Diagnostics.Warnings);
+        Assert.Equal("superseded-decision", w.Code);
+        Assert.Contains("DEC-2", w.Message);
+        Assert.Equal("DEC-2", r.Chain!.SupersededBy["DEC-1"]);
+        Assert.Empty(r.Chain.OpenDecisions(["DEC-1"]));
+        Assert.Equal(["T-1"], r.Chain.Schedule!.Ready(new HashSet<string>()).Select(t => t.Id));
+    }
+
+    [Fact]
+    public void SupersedesNamesADecisionOnceAndNeverInACycle()
+    {
+        Assert.Contains("unknown-decision", Errors(Load(Vision, Story, Task, "decisions: [{ id: DEC-1, question: Як, supersedes: DEC-9 }]")));
+        Assert.Contains("cycle", Errors(Load(Vision, Story, Task, "decisions: [{ id: DEC-1, question: Як, supersedes: DEC-1 }]")));
+        Assert.Contains("superseded-twice", Errors(Load(Vision, Story, Task, """
+            decisions:
+              - { id: DEC-1, question: Як }
+              - { id: DEC-2, question: Як, supersedes: DEC-1 }
+              - { id: DEC-3, question: Як, supersedes: DEC-1 }
+            """)));
+        var r = Load(Vision, Story, Task, """
+            decisions:
+              - { id: DEC-1, question: Як, supersedes: DEC-3 }
+              - { id: DEC-2, question: Як, supersedes: DEC-1 }
+              - { id: DEC-3, question: Як, supersedes: DEC-2 }
+            """);
+        var e = Assert.Single(r.Diagnostics.Errors);
+        Assert.Equal("cycle", e.Code);
+        Assert.Contains("→", e.Message);
+    }
 }

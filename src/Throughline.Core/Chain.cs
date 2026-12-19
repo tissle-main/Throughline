@@ -13,6 +13,9 @@ public sealed class Chain
     public IReadOnlyDictionary<string, Story> Stories { get; }
     public IReadOnlyDictionary<string, WorkTask> Tasks { get; }
     public IReadOnlyDictionary<string, Decision> Decisions { get; }
+
+    /// <summary>Decision id → the decision that replaced it.</summary>
+    public IReadOnlyDictionary<string, string> SupersededBy { get; }
     public IReadOnlyDictionary<string, DodItem> Dod { get; }
 
     /// <summary>Acceptance criteria by their full key, "US-08/AC-2".</summary>
@@ -51,6 +54,10 @@ public sealed class Chain
         Stories = Index(doc.Stories, s => s.Id);
         Tasks = Index(doc.Tasks, t => t.Id);
         Decisions = Index(doc.Decisions, x => x.Id);
+        var supersededBy = new Dictionary<string, string>();
+        foreach (var x in doc.Decisions ?? [])
+            if (x.Id is not null && x.Supersedes is not null && x.Supersedes != x.Id) supersededBy.TryAdd(x.Supersedes, x.Id);
+        SupersededBy = supersededBy;
         Dod = Index(doc.DefinitionOfDone, x => x.Id);
 
         var criteria = new Dictionary<string, (Story, AcceptanceCriterion)>();
@@ -124,9 +131,17 @@ public sealed class Chain
 
     public bool IsLater(string goal) => later.Contains(goal);
 
-    /// <summary>Open decisions the story or task waits for.</summary>
+    /// <summary>Open decisions the story or task waits for. A replaced decision is history, not a wait.</summary>
     public IReadOnlyList<string> OpenDecisions(IEnumerable<string>? refs) =>
-        [.. (refs ?? []).Where(x => Decisions.TryGetValue(x, out var d) && d.IsOpen)];
+        [.. (refs ?? []).Where(x => Decisions.TryGetValue(x, out var d) && d.IsOpen && !SupersededBy.ContainsKey(x))];
+
+    /// <summary>The decision in force at the end of the chain of replacements that starts at <paramref name="decision"/>.</summary>
+    public string Current(string decision)
+    {
+        var seen = new HashSet<string> { decision };
+        while (SupersededBy.TryGetValue(decision, out var next) && seen.Add(next)) decision = next;
+        return decision;
+    }
 
     /// <summary>Stories and tasks that refer to the decision.</summary>
     public IReadOnlyList<string> WaitingFor(string decision) =>

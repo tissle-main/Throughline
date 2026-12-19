@@ -164,6 +164,17 @@
                     <ul class="opts">@foreach (var opt in opts) { <li>@opt</li> }</ul>
                 }
                 <p class="meta">@if (dec.IsOpen) { <b>Ще не ухвалено.</b> } else { <span>Ухвалено: <b>@dec.Choice</b></span> }</p>
+                @if (dec.Rationale is { } why) { <h4>Чому саме так</h4><p class="body">@why</p> }
+                @if (dec.Consequences is { } then) { <h4>Наслідки</h4><p class="body">@then</p> }
+                @if (dec.EscalateTo is { } esc) { <p class="meta">Якщо власники не згодні, вирішує: @esc</p> }
+                @if (dec.Supersedes is { } old)
+                {
+                    <p class="meta">Замінює <button class="link" @onclick="@(() => OnSelect.InvokeAsync($"dec:{old}"))">@old</button></p>
+                }
+                @if (Chain.SupersededBy.TryGetValue(id, out var by))
+                {
+                    <p class="meta"><b>Замінено рішенням <button class="link" @onclick="@(() => OnSelect.InvokeAsync($"dec:{by}"))">@by</button>.</b></p>
+                }
             </div>
             @Chips("Чекають на нього", Chain.WaitingFor(id).Select(Work), "x", "Ніхто не чекає")
             break;

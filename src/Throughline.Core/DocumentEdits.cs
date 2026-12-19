@@ -37,7 +37,11 @@ public static class DocumentEdits
 
     public static void RenameDecision(ThroughlineDocument doc, string from, string to)
     {
-        foreach (var x in doc.Decisions ?? []) if (x.Id == from) x.Id = to;
+        foreach (var x in doc.Decisions ?? [])
+        {
+            if (x.Id == from) x.Id = to;
+            if (x.Supersedes == from) x.Supersedes = to;
+        }
         foreach (var s in doc.Stories ?? []) Replace(s.Decisions, from, to);
         foreach (var t in doc.Tasks ?? []) Replace(t.Decisions, from, to);
     }

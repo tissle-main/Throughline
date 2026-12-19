@@ -103,6 +103,7 @@ public static partial class Validator
         }
 
         Order(doc, d);
+        Replacements(doc, decisions, d);
 
         if (d.HasErrors) return;
         Gaps(new Chain(doc), d);
@@ -149,6 +150,46 @@ public static partial class Validator
             if (state.GetValueOrDefault(id) == 0) Visit(id);
     }
 
+    /// <summary>supersedes names a decision, each decision is replaced at most once, and never in a cycle.</summary>
+    private static void Replacements(ThroughlineDocument doc, HashSet<string> decisions, Diagnostics d)
+    {
+        var list = doc.Decisions ?? [];
+        var by = new Dictionary<string, string>();
+        foreach (var (x, i) in list.Select((x, i) => (x, i)))
+        {
+            if (x.Supersedes is not { } old) continue;
+            var path = $"decisions[{i}].supersedes";
+            if (!decisions.Contains(old)) d.Error("unknown-decision", $"Рішення {old} немає в decisions.", path);
+            else if (old == x.Id) d.Error("cycle", $"Рішення {x.Id} замінює саме себе.", path);
+            else if (x.Id is not null && !by.TryAdd(old, x.Id))
+                d.Error("superseded-twice", $"Рішення {old} уже замінено рішенням {by[old]}; одне рішення замінюють лише раз.", path);
+        }
+
+        // Every decision is replaced at most once, so following the replacements from any decision either ends
+        // or comes back to a decision already on the path: that closes a cycle.
+        var index = list.Select((x, i) => (x.Id, i)).Where(p => p.Id is not null).GroupBy(p => p.Id!).ToDictionary(g => g.Key, g => g.First().i);
+        var visited = new HashSet<string>();
+        foreach (var start in by.Keys)
+        {
+            var path = new List<string>();
+            var id = start;
+            while (!visited.Contains(id))
+            {
+                visited.Add(id);
+                path.Add(id);
+                if (!by.TryGetValue(id, out var next)) break;
+                var at = path.IndexOf(next);
+                if (at >= 0)
+                {
+                    var loop = path.Skip(at).Append(next).ToList();
+                    d.Error("cycle", $"Рішення замінюють одне одного по колу: {string.Join(" → ", loop)}.", $"decisions[{index[next]}].supersedes");
+                    break;
+                }
+                id = next;
+            }
+        }
+    }
+
     /// <summary>Warnings about links missing in the chain.</summary>
     private static void Gaps(Chain chain, Diagnostics d)
     {
@@ -175,8 +216,21 @@ public static partial class Validator
             if (chain.StoriesOfRole(r.Id!).Count == 0)
                 d.Warning("unused-role", $"Для ролі {r.Id} немає жодної історії.", $"vision.roles[{i}]");
         foreach (var (x, i) in (doc.Decisions ?? []).Select((x, i) => (x, i)))
-            if (chain.WaitingFor(x.Id!).Count == 0)
+        {
+            var replaced = chain.SupersededBy.ContainsKey(x.Id!);
+            if (!replaced && x.Supersedes is null && chain.WaitingFor(x.Id!).Count == 0)
                 d.Warning("unused-decision", $"На рішення {x.Id} ніхто не посилається.", $"decisions[{i}]");
+            if (!x.IsOpen && string.IsNullOrWhiteSpace(x.Rationale))
+                d.Warning("no-rationale", $"Рішення {x.Id} ухвалено без пояснення (rationale): згодом ніхто не згадає, чому саме так.", $"decisions[{i}].rationale");
+        }
+        void Replaced(List<string>? refs, string path, string? who)
+        {
+            foreach (var x in refs ?? [])
+                if (chain.SupersededBy.ContainsKey(x))
+                    d.Warning("superseded-decision", $"{who} посилається на рішення {x}, яке замінено; чинне — {chain.Current(x)}.", path);
+        }
+        foreach (var (s, i) in (doc.Stories ?? []).Select((s, i) => (s, i))) Replaced(s.Decisions, $"stories[{i}].decisions", $"Історія {s.Id}");
+        foreach (var (t, i) in (doc.Tasks ?? []).Select((t, i) => (t, i))) Replaced(t.Decisions, $"tasks[{i}].decisions", $"Задача {t.Id}");
     }
 
     /// <summary>Words the glossary says not to use as synonyms.</summary>
