@@ -20,7 +20,7 @@ public static class Tools
     {
         var r = source.Load();
         if (r.Chain is null) return Broken(r);
-        return AgentContext.ForTask(r.Chain, taskId, GitHistory.StateOf(source.Path, r.Document!))
+        return AgentContext.ForTask(r.Chain, taskId, GitHistory.StateOf(source.Path, r.Document!), source.Tests(r.Chain))
             ?? $"Задачі {taskId} немає. Відомі задачі: {string.Join(", ", r.Chain.Tasks.Keys.Order(StringComparer.Ordinal))}.";
     }
 
@@ -56,6 +56,16 @@ public static class Tools
         if (r.Chain is null || r.Document is null) return Broken(r);
         return GitHistory.StateOf(source.Path, r.Document)?.ToMarkdown(r.Chain)
             ?? "Документ не в репозиторії git або git недоступний: стан обчислити нема з чого.";
+    }
+
+    [McpServerTool(Name = "tests", ReadOnly = true)]
+    [Description("Тести критеріїв: які тести позначено [Trait(\"AC\", \"US-08/AC-2\")], які критерії без тестів, позначки на критерії, яких немає.")]
+    public static string Tests(DocumentSource source)
+    {
+        var r = source.Load();
+        if (r.Chain is null || r.Document is null) return Broken(r);
+        return source.Tests(r.Chain)?.ToMarkdown(r.Chain, GitHistory.StateOf(source.Path, r.Document))
+            ?? "Не знайдено теки з кодом: тести шукаються в корені репозиторію документа.";
     }
 
     private static string Broken(LoadResult r) =>

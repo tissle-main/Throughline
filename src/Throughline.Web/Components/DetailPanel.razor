@@ -121,6 +121,25 @@
             @Chips("Історія", [Story(c.Story)], "u", null)
             @Chips("Перевіряє вимоги", (c.Criterion.Checks ?? []).Select(Req), "r", null)
             @Chips("Закривають задачі", Chain.TasksCovering(key).Select(Task), "d", Chain.IsDeferred(c.Story) ? null : "Жодна задача не закриває критерій")
+            @if (Tests?.Criteria.GetValueOrDefault(key) is { } marked)
+            {
+                <div>
+                    <h4>Тести · @marked.Count</h4>
+                    @if (marked.Count == 0)
+                    {
+                        <p class="gap-note">Жоден тест не позначено цим критерієм: [Trait("AC", "@key")].</p>
+                    }
+                    else
+                    {
+                        <ul class="opts">
+                            @foreach (var t in marked)
+                            {
+                                <li class="@(t.Outcome == TestOutcome.Failed ? "gap" : "")"><code>@t.Test</code> <span class="mut">@t.File:@t.Line@(t.Outcome is { } outcome ? $" · {outcome}" : "")</span></li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
             break;
 
         case ("task", var id) when Chain.Tasks.TryGetValue(id, out var task):
@@ -233,6 +252,9 @@
 
     /// <summary>The state of the work from git, if opened with the document.</summary>
     [Parameter] public ProjectState? State { get; set; }
+
+    /// <summary>Tests of the criteria, if opened with the document.</summary>
+    [Parameter] public TestCoverage? Tests { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
 
     private static string Prio(string? p) => p is null ? "" : $" · {Texts.PriorityName(p)}";
