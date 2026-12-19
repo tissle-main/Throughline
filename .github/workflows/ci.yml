@@ -22,6 +22,17 @@ jobs:
       - run: dotnet test Throughline.slnx --no-build -c Release --logger "console;verbosity=normal"
       - name: Перевірка документа
         run: dotnet run --project src/Throughline.Cli -c Release --no-build -- check "$DOC"
+      - name: MCP-сервер відповідає
+        run: |
+          {
+            printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
+            printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+            printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
+            printf '%s\n' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"task_context","arguments":{"taskId":"US-08.2"}}}'
+            sleep 5
+          } | timeout 60 dotnet src/Throughline.Mcp/bin/Release/net10.0/Throughline.Mcp.dll "$DOC" > mcp.out || true
+          cat mcp.out
+          grep -q 'Closes: US-08.2' mcp.out
       - name: Аналіз впливу
         if: github.event_name == 'pull_request'
         run: |

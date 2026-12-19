@@ -47,14 +47,4 @@ int Compare(string beforePath, string afterPath)
     return 0;
 }
 
-static LoadResult Load(string path)
-{
-    if (Directory.Exists(path))
-        return DocumentYaml.LoadFiles([.. Directory.EnumerateFiles(path, "*.yaml", SearchOption.AllDirectories)
-            .Order(StringComparer.Ordinal)
-            .Select(f => (Path.GetRelativePath(path, f).Replace('\\', '/'), File.ReadAllText(f)))]);
-    if (File.Exists(path)) return DocumentYaml.Load(File.ReadAllText(path), path);
-    var d = new Diagnostics();
-    d.Error("syntax", $"Немає файлу чи теки {path}.");
-    return new LoadResult(null, null, d);
-}
+static LoadResult Load(string path) => DocumentYaml.LoadPath(path);

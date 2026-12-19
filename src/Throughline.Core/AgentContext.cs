@@ -1,0 +1,155 @@
+using System.Text;
+
+namespace Throughline.Core;
+
+/// <summary>
+/// What a person or a coding agent needs to do one task, in Markdown: why it exists (the criteria it covers and
+/// the stories they belong to, the requirements it serves), how to tell it is done, what it waits for, the
+/// decisions it depends on, the Definition of Done, the rules of the project and the terms it uses. Only what
+/// the task touches, so an agent does not have to read the whole document.
+/// </summary>
+public static class AgentContext
+{
+    public static string? ForTask(Chain chain, string taskId)
+    {
+        if (!chain.Tasks.TryGetValue(taskId, out var task)) return null;
+        var doc = chain.Document;
+        var sb = new StringBuilder();
+        var texts = new List<string?> { task.Title, task.DoneWhen };
+        texts.AddRange(task.Steps ?? []);
+
+        sb.AppendLine($"# Задача {task.Id}: {task.Title}");
+        if (doc.Vision?.Product is { } product) sb.AppendLine($"Продукт: {product}.");
+        if (chain.PriorityOf(task) is { } p) sb.AppendLine($"Пріоритет: {p}.");
+        sb.AppendLine();
+
+        var covers = task.Covers ?? [];
+        if (covers.Count > 0)
+        {
+            sb.AppendLine("## Що має стати правдою (критерії приймання)");
+            foreach (var story in chain.StoriesOf(task))
+            {
+                sb.AppendLine();
+                sb.AppendLine($"### Історія {story.Id}: {story.Title}");
+                var role = story.As is not null && chain.Roles.TryGetValue(story.As, out var r) ? r.Name : story.As;
+                sb.AppendLine($"Як {role}, я хочу {story.Want}{(story.SoThat is { } why ? $", щоб {why}" : "")}.");
+                if (story.Owner is { } owner) sb.AppendLine($"Власник: {owner} — вирішує, що означає історія.");
+                texts.AddRange([story.Want, story.SoThat]);
+                foreach (var a in story.Acceptance ?? [])
+                {
+                    var key = Chain.Key(story.Id, a.Id);
+                    if (!covers.Contains(key)) continue;
+                    sb.AppendLine($"- **{key}** {a.Text}{(a.Checks is { Count: > 0 } c ? $" (перевіряє {string.Join(", ", c)})" : "")}");
+                    texts.Add(a.Text);
+                }
+                var others = (story.Acceptance ?? []).Where(a => !covers.Contains(Chain.Key(story.Id, a.Id))).Select(a => Chain.Key(story.Id, a.Id)).ToList();
+                if (others.Count > 0) sb.AppendLine($"Інші критерії історії закривають інші задачі: {string.Join(", ", others)}.");
+            }
+            sb.AppendLine();
+            sb.AppendLine("Позначайте тест критерію його ідентифікатором, наприклад `[Trait(\"AC\", \"US-08/AC-2\")]` в xUnit.");
+            sb.AppendLine();
+        }
+
+        var requirements = (task.Requirements ?? [])
+            .Concat(covers.SelectMany(c => chain.Criteria.TryGetValue(c, out var x) ? x.Criterion.Checks ?? [] : []))
+            .Distinct().ToList();
+        if (requirements.Count > 0)
+        {
+            sb.AppendLine("## Вимоги");
+            foreach (var id in requirements)
+            {
+                if (!chain.Requirements.TryGetValue(id, out var req)) continue;
+                var served = task.Requirements?.Contains(id) == true ? " — задача служить цій вимозі" : "";
+                sb.AppendLine($"- **{id}** ({req.Kind}) {req.Title}: {req.Text}{(req.Target is { } t ? $" Ціль: {t}." : "")}{served}");
+                texts.Add(req.Text);
+            }
+            sb.AppendLine();
+        }
+
+        sb.AppendLine("## Готово, коли");
+        if (task.DoneWhen is { } doneWhen) sb.AppendLine($"- {doneWhen}");
+        if (covers.Count > 0) sb.AppendLine($"- Виконано критерії: {string.Join(", ", covers)}.");
+        foreach (var id in task.Dod ?? [])
+            if (chain.Dod.TryGetValue(id, out var item)) sb.AppendLine($"- Забезпечено {id}: {item.Text}");
+        sb.AppendLine();
+
+        if (task.Steps is { Count: > 0 } steps)
+        {
+            sb.AppendLine("## Кроки (план виконавця)");
+            foreach (var (s, i) in steps.Select((s, i) => (s, i))) sb.AppendLine($"{i + 1}. {s}");
+            sb.AppendLine();
+        }
+
+        if (task.After is { Count: > 0 } after)
+        {
+            sb.AppendLine("## Після задач");
+            foreach (var id in after)
+                sb.AppendLine($"- {id}{(chain.Tasks.TryGetValue(id, out var t) ? $": {t.Title}" : "")}");
+            sb.AppendLine();
+        }
+
+        var decisions = (task.Decisions ?? []).Concat(chain.StoriesOf(task).SelectMany(s => s.Decisions ?? [])).Distinct().ToList();
+        if (decisions.Count > 0)
+        {
+            sb.AppendLine("## Рішення");
+            foreach (var id in decisions)
+            {
+                var current = chain.Current(id);
+                if (!chain.Decisions.TryGetValue(current, out var dec)) continue;
+                var replaced = current != id ? $" (замінює {id})" : "";
+                sb.AppendLine(dec.IsOpen
+                    ? $"- **{current}**{replaced} ВІДКРИТЕ: {dec.Question} Варіанти: {string.Join(" · ", dec.Options ?? [])}. Задачу не завершити, доки не вирішить {dec.Owner ?? "власник"}."
+                    : $"- **{current}**{replaced} {dec.Question} → **{dec.Choice}**{(dec.Rationale is { } why ? $". Чому: {why}" : "")}{(dec.Consequences is { } then ? $". Наслідки: {then}" : "")}");
+            }
+            sb.AppendLine();
+        }
+
+        if (doc.DefinitionOfDone is { Count: > 0 } dod)
+        {
+            sb.AppendLine("## Definition of Done (для кожної задачі)");
+            foreach (var x in dod) sb.AppendLine($"- {x.Text}");
+            sb.AppendLine();
+        }
+
+        if (doc.Conventions is { Count: > 0 } rules)
+        {
+            sb.AppendLine("## Правила проєкту");
+            foreach (var x in rules) sb.AppendLine($"- {x.Text}");
+            sb.AppendLine();
+        }
+
+        var terms = (doc.Glossary ?? []).Where(t => t.Term is not null &&
+            texts.Any(x => x?.Contains(t.Term, StringComparison.OrdinalIgnoreCase) == true)).ToList();
+        if (terms.Count > 0)
+        {
+            sb.AppendLine("## Терміни");
+            foreach (var t in terms)
+                sb.AppendLine($"- **{t.Term}** — {t.Means}{(t.Not is { Count: > 0 } not ? $" Не вживати як синонім: {string.Join(", ", not)}." : "")}");
+            sb.AppendLine();
+        }
+
+        sb.AppendLine("Одна задача — одна гілка — один PR: гілка `" + task.Id + "-…`, у PR рядок `Closes: " + task.Id + "`. " +
+                      "Змінювати критерії й вимоги — не справа задачі: якщо вони неправильні, запропонуйте зміну їхньому власникові.");
+        return sb.ToString();
+    }
+
+    /// <summary>Tasks that can start now with no state from git: nothing to wait for and no open decision.</summary>
+    public static string Ready(Chain chain)
+    {
+        var sb = new StringBuilder();
+        var ready = chain.Schedule?.Ready(new HashSet<string>()) ?? [];
+        sb.AppendLine($"Готові до роботи задачі ({ready.Count}). Стану з git ще немає, тож це задачі першого кроку без відкритих рішень.");
+        foreach (var t in ready) sb.AppendLine($"- {t.Id}: {t.Title}{(chain.PriorityOf(t) is { } p ? $" ({p})" : "")}");
+        return sb.ToString();
+    }
+
+    /// <summary>The problems of the document, one per line.</summary>
+    public static string Problems(Diagnostics d)
+    {
+        if (d.Items.Count == 0) return "Документ узгоджений: жодної помилки чи попередження.";
+        var sb = new StringBuilder();
+        sb.AppendLine($"Помилок: {d.Errors.Count()}, попереджень: {d.Warnings.Count()}.");
+        foreach (var x in d.Items) sb.AppendLine($"- {(x.Severity == Severity.Error ? "помилка" : "попередження")} `{x.Code}` {x}");
+        return sb.ToString();
+    }
+}
