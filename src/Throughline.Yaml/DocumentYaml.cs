@@ -34,10 +34,10 @@ public static class DocumentYaml
         }
     }
 
-    /// <summary>Loads a file by its text, choosing YAML or JSON by name (".json" means JSON).</summary>
+    /// <summary>Loads a file by its text: YAML, or JSON if the text starts with "{" (JSON is YAML too, but reads faster this way).</summary>
     public static LoadResult Load(string text, string? fileName = null)
     {
-        if (fileName?.EndsWith(".json", StringComparison.OrdinalIgnoreCase) == true || text.TrimStart().StartsWith('{'))
+        if (text.TrimStart().StartsWith('{'))
             return DocumentLoader.FromJson(text);
         var d = new Diagnostics();
         var json = ToJson(text, d);
@@ -45,7 +45,7 @@ public static class DocumentYaml
     }
 
     /// <summary>
-    /// Loads a document from its files: one file, or a folder (project.yaml, stories/…, tasks/…; spec: "Зберігання").
+    /// Loads a document from its files: one file, or a folder (project.thrln, stories/…, tasks/…; spec: "Зберігання").
     /// Paths are relative to the folder.
     /// </summary>
     public static LoadResult LoadFiles(IReadOnlyList<(string Path, string Text)> files)
@@ -58,7 +58,7 @@ public static class DocumentYaml
         for (var i = 0; i < files.Count; i++)
         {
             var (path, text) = (paths[i], files[i].Text);
-            if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) { json.Add((path, text)); continue; }
+            if (text.TrimStart().StartsWith('{')) { json.Add((path, text)); continue; }
             var own = new Diagnostics();
             json.Add((path, ToJson(text, own)));
             d.AddRange(own.Items.Select(x => x with { File = path }));
@@ -67,13 +67,13 @@ public static class DocumentYaml
     }
 
     /// <summary>
-    /// Loads a document from disk: a folder (every *.yaml under it, by path relative to it) or one file.
+    /// Loads a document from disk: a folder (every *.thrln under it, by path relative to it) or one file.
     /// A path that does not exist is an error.
     /// </summary>
     public static LoadResult LoadPath(string path)
     {
         if (Directory.Exists(path))
-            return LoadFiles([.. Directory.EnumerateFiles(path, "*.yaml", SearchOption.AllDirectories)
+            return LoadFiles([.. Directory.EnumerateFiles(path, "*" + DocumentFolder.Extension, SearchOption.AllDirectories)
                 .Order(StringComparer.Ordinal)
                 .Select(f => (System.IO.Path.GetRelativePath(path, f).Replace('\\', '/'), File.ReadAllText(f)))]);
         if (File.Exists(path)) return Load(File.ReadAllText(path), path);

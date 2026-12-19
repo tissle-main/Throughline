@@ -4,13 +4,16 @@ using System.Text.RegularExpressions;
 namespace Throughline.Core;
 
 /// <summary>
-/// A document kept as a folder (spec: "Зберігання"): project.yaml, requirements.yaml, decisions.yaml,
+/// A document kept as a folder (spec: "Зберігання"): project.thrln, requirements.thrln, decisions.thrln,
 /// one file per story in stories/ and one per task in tasks/. The files are put together into one document and
 /// checked as one; every problem names its file.
 /// </summary>
 public static partial class DocumentFolder
 {
-    public const string Project = "project.yaml", Requirements = "requirements.yaml", Decisions = "decisions.yaml";
+    /// <summary>Every file of a document ends so: one file (roombooking.thrln) or the files of a folder.</summary>
+    public const string Extension = ".thrln";
+
+    public const string Project = "project" + Extension, Requirements = "requirements" + Extension, Decisions = "decisions" + Extension;
     public const string Stories = "stories/", Tasks = "tasks/";
 
     private static readonly string[] Lists = ["requirements", "decisions", "stories", "tasks"];
@@ -21,7 +24,7 @@ public static partial class DocumentFolder
 
     /// <summary>
     /// Paths relative to the folder with "/" as separator. A picked folder brings its own name first
-    /// (".throughline/project.yaml"); that common first part is dropped.
+    /// (".throughline/project.thrln"); that common first part is dropped.
     /// </summary>
     public static List<string> Normalize(List<string> paths)
     {
@@ -107,7 +110,7 @@ public static partial class DocumentFolder
                     break;
                 default:
                     d.Add(new(Severity.Error, "unknown-file",
-                        $"Файл {path} не належить до теки: є лише {Project}, {Requirements}, {Decisions}, {Stories}<ID>.yaml і {Tasks}<ID>.yaml.", null, path));
+                        $"Файл {path} не належить до теки: є лише {Project}, {Requirements}, {Decisions}, {Stories}<ID>{Extension} і {Tasks}<ID>{Extension}.", null, path));
                     break;
             }
         }
@@ -132,7 +135,10 @@ public static partial class DocumentFolder
 
     private static bool Element(string path, string folder) =>
         path.StartsWith(folder, StringComparison.Ordinal) && !path[folder.Length..].Contains('/') &&
-        (path.EndsWith(".yaml", StringComparison.Ordinal) || path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(".json", StringComparison.Ordinal));
+        path.EndsWith(Extension, StringComparison.Ordinal);
+
+    /// <summary>The file is part of a document: its name ends with <see cref="Extension"/>.</summary>
+    public static bool IsDocumentFile(string path) => path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase);
 
     [GeneratedRegex(@"^(?:\$\.)?(stories|tasks|requirements|decisions)\b(?:\[(\d+)\])?")]
     private static partial Regex ListPath();

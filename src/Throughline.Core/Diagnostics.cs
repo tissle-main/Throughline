@@ -4,7 +4,7 @@ public enum Severity { Error, Warning }
 
 /// <param name="Code">Stable machine code, e.g. "unknown-ref".</param>
 /// <param name="Path">Where in the document, e.g. "tasks[4].after".</param>
-/// <param name="File">The file of a folder document the problem is in, e.g. "stories/US-08.yaml".</param>
+/// <param name="File">The file of a folder document the problem is in, e.g. "stories/US-08.thrln".</param>
 public sealed record Diagnostic(Severity Severity, string Code, string Message, string? Path = null, string? File = null)
 {
     public override string ToString() => (File, Path) switch

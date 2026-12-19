@@ -34,9 +34,9 @@
         </label>
         <label class="btn ghost">
             Файл
-            <input type="file" accept=".yaml,.yml,.json" class="hidden-input" @ref="fileInput" @onchange="() => Open(fileInput)" />
+            <input type="file" accept=".thrln" class="hidden-input" @ref="fileInput" @onchange="() => Open(fileInput)" />
         </label>
-        <button class="btn ghost" @onclick="Download" disabled="@(files.Count == 0)" title="@(folder ? "Тека архівом .zip" : "Файл YAML")">Завантажити</button>
+        <button class="btn ghost" @onclick="Download" disabled="@(files.Count == 0)" title="@(folder ? "Тека архівом .zip" : "Файл .thrln")">Завантажити</button>
         <button class="btn ghost" @onclick="LoadSample">Приклад</button>
     </div>
 </header>
@@ -92,7 +92,7 @@
             }
             else
             {
-                <p class="mut empty">Відкрийте файл .throughline.yaml або .throughline.json.</p>
+                <p class="mut empty">Відкрийте теку документа чи файл .thrln.</p>
             }
         }
     </div>
@@ -180,12 +180,12 @@
     private static List<FileText>? Restore(string snapshot)
     {
         try { return System.Text.Json.JsonSerializer.Deserialize<List<FileText>>(snapshot); }
-        catch (System.Text.Json.JsonException) { return [new FileText("draft.throughline.yaml", snapshot)]; }
+        catch (System.Text.Json.JsonException) { return [new FileText("draft" + DocumentFolder.Extension, snapshot)]; }
     }
 
     private const string SampleName = "roombooking";
 
-    /// <summary>The sample folder ships inside the app as resources named "sample/stories/US-08.yaml".</summary>
+    /// <summary>The sample folder ships inside the app as resources named "sample/stories/US-08.thrln".</summary>
     private static List<FileText> Sample()
     {
         var assembly = typeof(App).Assembly;
@@ -210,8 +210,7 @@
         var picked = await JS.InvokeAsync<List<FileText>>("throughline.readFiles", input);
         // The state of the work that CI computed from git (throughline state) may lie beside the document.
         var stateFile = picked.FirstOrDefault(f => f.Path.Split('/')[^1] == ProjectState.FileName);
-        var texts = picked.Where(f => f != stateFile && (f.Path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || f.Path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase)
-                                   || f.Path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))).ToList();
+        var texts = picked.Where(f => f != stateFile && DocumentFolder.IsDocumentFile(f.Path)).ToList();
         if (texts.Count == 0) return;
         var name = texts.Count == 1 ? texts[0].Path : texts[0].Path.Split('/')[0];
         Remember();
@@ -252,7 +251,7 @@
         Remember();
         files = folder
             ? [.. DocumentYamlWriter.WriteFolder(doc).Select(f => new FileText(f.Key, f.Value))]
-            : [new FileText(files.FirstOrDefault()?.Path ?? "project.throughline.yaml", DocumentYamlWriter.Write(doc))];
+            : [new FileText(files.FirstOrDefault()?.Path ?? "project" + DocumentFolder.Extension, DocumentYamlWriter.Write(doc))];
         Result = DocumentYaml.LoadFiles([.. files.Select(f => (f.Path, f.Text))]);
         chain = Result.Chain ?? new Chain(doc);
         SaveDraft();
@@ -279,9 +278,9 @@
         var (type, id) = key is null ? ("", "") : View.Split(key);
         var path = type switch
         {
-            "story" => $"{DocumentFolder.Stories}{id}.yaml",
-            "ac" when id.IndexOf('/') is var i and > 0 => $"{DocumentFolder.Stories}{id[..i]}.yaml",
-            "task" => $"{DocumentFolder.Tasks}{id}.yaml",
+            "story" => $"{DocumentFolder.Stories}{id}{DocumentFolder.Extension}",
+            "ac" when id.IndexOf('/') is var i and > 0 => $"{DocumentFolder.Stories}{id[..i]}{DocumentFolder.Extension}",
+            "task" => $"{DocumentFolder.Tasks}{id}{DocumentFolder.Extension}",
             "req" => DocumentFolder.Requirements,
             "dec" => DocumentFolder.Decisions,
             _ => DocumentFolder.Project,

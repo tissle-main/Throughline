@@ -10,9 +10,9 @@ public class FolderTests
     public void SampleFolderHasAFilePerStoryAndTask()
     {
         var files = TestData.RoomBookingFiles().Select(f => f.Path).ToList();
-        Assert.Contains("project.yaml", files);
-        Assert.Contains("stories/US-08.yaml", files);
-        Assert.Contains("tasks/US-08.2.yaml", files);
+        Assert.Contains("project.thrln", files);
+        Assert.Contains("stories/US-08.thrln", files);
+        Assert.Contains("tasks/US-08.2.thrln", files);
         Assert.Equal(3 + 19 + 41, files.Count);
     }
 
@@ -38,49 +38,49 @@ public class FolderTests
     public void ProblemsNameTheirFile()
     {
         var files = TestData.RoomBookingFiles();
-        var i = files.FindIndex(f => f.Path == "stories/US-08.yaml");
+        var i = files.FindIndex(f => f.Path == "stories/US-08.thrln");
         files[i] = (files[i].Path, files[i].Text.Replace("checks: [REQ-009]", "checks: [REQ-999]"));
         var e = Assert.Single(TestData.LoadFiles(files).Diagnostics.Errors);
         Assert.Equal("unknown-requirement", e.Code);
-        Assert.Equal("stories/US-08.yaml", e.File);
+        Assert.Equal("stories/US-08.thrln", e.File);
     }
 
     [Fact]
     public void FileNameIsTheId()
     {
         var files = TestData.RoomBookingFiles();
-        var i = files.FindIndex(f => f.Path == "tasks/US-08.2.yaml");
-        files[i] = ("tasks/US-08-2.yaml", files[i].Text);
+        var i = files.FindIndex(f => f.Path == "tasks/US-08.2.thrln");
+        files[i] = ("tasks/US-08-2.thrln", files[i].Text);
         var e = Assert.Single(TestData.LoadFiles(files).Diagnostics.Errors);
         Assert.Equal("file-name", e.Code);
-        Assert.Equal("tasks/US-08-2.yaml", e.File);
+        Assert.Equal("tasks/US-08-2.thrln", e.File);
     }
 
     [Fact]
     public void ListsLiveInTheirOwnFiles()
     {
         var files = TestData.RoomBookingFiles();
-        files.Add(("notes.yaml", "a: b"));
-        var i = files.FindIndex(f => f.Path == "project.yaml");
+        files.Add(("notes.thrln", "a: b"));
+        var i = files.FindIndex(f => f.Path == "project.thrln");
         files[i] = (files[i].Path, files[i].Text + "\ntasks: []\n");
         var errors = TestData.LoadFiles(files).Diagnostics.Errors.ToList();
         Assert.Equal(2, errors.Count(e => e.Code == "unknown-file"));
-        Assert.Contains(errors, e => e.File == "notes.yaml");
-        Assert.Contains(errors, e => e.File == "project.yaml");
+        Assert.Contains(errors, e => e.File == "notes.thrln");
+        Assert.Contains(errors, e => e.File == "project.thrln");
     }
 
     [Fact]
     public void FolderNeedsProjectYaml()
     {
-        var files = TestData.RoomBookingFiles().Where(f => f.Path != "project.yaml").ToList();
-        Assert.Contains(TestData.LoadFiles(files).Diagnostics.Errors, e => e.Code == "required" && e.File == "project.yaml");
+        var files = TestData.RoomBookingFiles().Where(f => f.Path != "project.thrln").ToList();
+        Assert.Contains(TestData.LoadFiles(files).Diagnostics.Errors, e => e.Code == "required" && e.File == "project.thrln");
     }
 
     [Fact]
     public void OneFileStaysOneDocument()
     {
         var text = DocumentYamlWriter.Write(TestData.RoomBooking().Document!);
-        var r = TestData.LoadFiles([("roombooking.throughline.yaml", text)]);
+        var r = TestData.LoadFiles([("roombooking.thrln", text)]);
         Assert.Empty(r.Diagnostics.Items);
         Assert.Equal(41, r.Chain!.Tasks.Count);
     }
