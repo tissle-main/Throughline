@@ -8,11 +8,22 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      DOC: samples/roombooking   # документ throughline цього репозиторію — приклад; у проєкті команди це .throughline
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
       - run: dotnet restore Throughline.slnx
       - run: dotnet build Throughline.slnx --no-restore -c Release
       - run: dotnet test Throughline.slnx --no-build -c Release --logger "console;verbosity=normal"
+      - name: Перевірка документа
+        run: dotnet run --project src/Throughline.Cli -c Release --no-build -- check "$DOC"
+      - name: Аналіз впливу
+        if: github.event_name == 'pull_request'
+        run: |
+          git worktree add ../base "origin/${{ github.base_ref }}"
+          dotnet run --project src/Throughline.Cli -c Release --no-build -- impact "../base/$DOC" "$DOC" >> "$GITHUB_STEP_SUMMARY"

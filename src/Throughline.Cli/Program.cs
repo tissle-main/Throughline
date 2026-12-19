@@ -1,0 +1,60 @@
+using Throughline.Core;
+using Throughline.Yaml;
+
+// throughline check <path>          — перевірка документа; код 1, якщо є помилки.
+// throughline impact <base> <head>  — аналіз впливу між двома версіями (Markdown у stdout).
+// <path> — файл (*.throughline.yaml) або тека (.throughline/).
+
+var console = Console.Out;
+switch (args)
+{
+    case ["check", var path]:
+        return Check(path);
+    case ["impact", var before, var after]:
+        return Compare(before, after);
+    default:
+        Console.Error.WriteLine("""
+            Використання:
+              throughline check <файл або тека>
+              throughline impact <base> <head>
+            """);
+        return 2;
+}
+
+int Check(string path)
+{
+    var r = Load(path);
+    foreach (var d in r.Diagnostics.Items) console.WriteLine($"{(d.Severity == Severity.Error ? "помилка" : "попередження")} {d.Code} — {d}");
+    console.WriteLine($"Помилок: {r.Diagnostics.Errors.Count()}, попереджень: {r.Diagnostics.Warnings.Count()}.");
+    return r.Success ? 0 : 1;
+}
+
+int Compare(string beforePath, string afterPath)
+{
+    var after = Load(afterPath);
+    if (!after.Success || after.Document is null)
+    {
+        console.WriteLine("## Аналіз впливу");
+        console.WriteLine();
+        console.WriteLine($"Документ у {afterPath} має помилки, аналіз неможливий:");
+        console.WriteLine();
+        foreach (var d in after.Diagnostics.Errors) console.WriteLine($"- `{d.Code}` {d}");
+        return 1;
+    }
+    // A document that did not exist before is compared with an empty one: everything in it is new.
+    var before = File.Exists(beforePath) || Directory.Exists(beforePath) ? Load(beforePath).Document : null;
+    console.Write(Impact.ToMarkdown(Impact.Compare(before ?? new ThroughlineDocument(), after.Document)));
+    return 0;
+}
+
+static LoadResult Load(string path)
+{
+    if (Directory.Exists(path))
+        return DocumentYaml.LoadFiles([.. Directory.EnumerateFiles(path, "*.yaml", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal)
+            .Select(f => (Path.GetRelativePath(path, f).Replace('\\', '/'), File.ReadAllText(f)))]);
+    if (File.Exists(path)) return DocumentYaml.Load(File.ReadAllText(path), path);
+    var d = new Diagnostics();
+    d.Error("syntax", $"Немає файлу чи теки {path}.");
+    return new LoadResult(null, null, d);
+}

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The command-line tool for CI: checks a document and reports the impact of a change between two versions. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Throughline.Cli</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>throughline</ToolCommandName>
+    <PackageId>Throughline.Cli</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Throughline.Core\Throughline.Core.csproj" />
+    <ProjectReference Include="..\Throughline.Yaml\Throughline.Yaml.csproj" />
+  </ItemGroup>
+</Project>
