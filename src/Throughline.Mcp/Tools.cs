@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using ModelContextProtocol.Server;
 using Throughline.Core;
+using Throughline.Git;
 using Throughline.Yaml;
 
 namespace Throughline.Mcp;
@@ -19,16 +20,16 @@ public static class Tools
     {
         var r = source.Load();
         if (r.Chain is null) return Broken(r);
-        return AgentContext.ForTask(r.Chain, taskId)
+        return AgentContext.ForTask(r.Chain, taskId, GitHistory.StateOf(source.Path, r.Document!))
             ?? $"Задачі {taskId} немає. Відомі задачі: {string.Join(", ", r.Chain.Tasks.Keys.Order(StringComparer.Ordinal))}.";
     }
 
     [McpServerTool(Name = "ready_tasks", ReadOnly = true)]
-    [Description("Задачі, які можна починати: вони ні на що не чекають і не залежать від відкритих рішень.")]
+    [Description("Задачі, які можна починати: ще не почато (за історією git), усе, на що вони чекають, зроблено, рішення ухвалено.")]
     public static string ReadyTasks(DocumentSource source)
     {
         var r = source.Load();
-        return r.Chain is null ? Broken(r) : AgentContext.Ready(r.Chain);
+        return r.Chain is null ? Broken(r) : AgentContext.Ready(r.Chain, GitHistory.StateOf(source.Path, r.Document!));
     }
 
     [McpServerTool(Name = "check", ReadOnly = true)]
@@ -45,6 +46,16 @@ public static class Tools
         if (after.Document is null || !after.Success) return Broken(after);
         var before = DocumentYaml.LoadPath(basePath).Document ?? new ThroughlineDocument();
         return Impact.ToMarkdown(Impact.Compare(before, after.Document));
+    }
+
+    [McpServerTool(Name = "state", ReadOnly = true)]
+    [Description("Стан робіт з історії git: задачі зроблені й у роботі, виконані критерії й готові історії, підозрілі зв'язки, розходження з планом.")]
+    public static string State(DocumentSource source)
+    {
+        var r = source.Load();
+        if (r.Chain is null || r.Document is null) return Broken(r);
+        return GitHistory.StateOf(source.Path, r.Document)?.ToMarkdown(r.Chain)
+            ?? "Документ не в репозиторії git або git недоступний: стан обчислити нема з чого.";
     }
 
     private static string Broken(LoadResult r) =>

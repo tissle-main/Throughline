@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Reads the history of a document from git, for the state of the work. Runs the git command; not for the browser. -->
+  <PropertyGroup>
+    <RootNamespace>Throughline.Git</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Throughline.Core\Throughline.Core.csproj" />
+    <ProjectReference Include="..\Throughline.Yaml\Throughline.Yaml.csproj" />
+  </ItemGroup>
+</Project>

@@ -107,4 +107,27 @@ public class ProjectStateTests
         Assert.Equal("US-08.1-create", ProjectState.MergedBranch("Merge pull request #8 from owner/US-08.1-create\n\nНазва"));
         Assert.Null(ProjectState.MergedBranch("Звичайний коміт"));
     }
+
+    [Fact]
+    public void StateFileReadsBack()
+    {
+        var after = WithCriterionChanged("US-08/AC-1");
+        var s = ProjectState.Compute(after, [Change("a", Doc()), Merge("b", "US-08.1-create", "US-08.1"), Change("c", after)], ["T-01.1-x"]);
+        var json = System.Text.Json.JsonSerializer.Serialize(s, DocumentJson.WriteOptions);
+        var back = System.Text.Json.JsonSerializer.Deserialize<ProjectState>(json, DocumentJson.Options)!;
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(back, DocumentJson.WriteOptions), json);
+        Assert.Equal(TaskState.Done, back.Tasks["US-08.1"].State);
+        Assert.Single(back.Suspect);
+    }
+
+    [Fact]
+    public void AgentContextShowsStateAndDoubts()
+    {
+        var after = WithCriterionChanged("US-08/AC-1");
+        var s = ProjectState.Compute(after, [Change("a", Doc()), Merge("b", "US-08.1-create", "US-08.1"), Change("c", after)], []);
+        var text = AgentContext.ForTask(new Chain(after), "US-08.1", s)!;
+        Assert.Contains("Стан: зроблено", text);
+        Assert.Contains("Reviewed: US-08.1", text);
+        Assert.Contains("Можна починати", AgentContext.Ready(new Chain(after), s));
+    }
 }

@@ -2,20 +2,25 @@ using System.Diagnostics;
 using Throughline.Core;
 using Throughline.Yaml;
 
-namespace Throughline.Cli;
+namespace Throughline.Git;
 
 /// <summary>
 /// Reads the history of the current branch from git (spec: «Стан»): first-parent steps, oldest first, with the
 /// document after every step that changed it and the "Closes:", "Reviewed:" and "Editorial:" lines of the
 /// commits the step brought in.
 /// </summary>
-internal sealed class GitHistory(string documentPath)
+public sealed class GitHistory(string documentPath)
 {
-    private readonly string root = Git("rev-parse", "--show-toplevel").Trim();
+    private readonly string path = Path.GetFullPath(documentPath);
+
+    // git runs at the root of the repository the document is in, whatever the current directory:
+    // paths in ls-tree and diff are relative to where git runs.
+    private readonly string dir = Run(Directory.Exists(documentPath) ? Path.GetFullPath(documentPath) : Path.GetDirectoryName(Path.GetFullPath(documentPath))!,
+        "rev-parse", "--show-toplevel").Trim();
 
     public IReadOnlyList<HistoryStep> Read(ThroughlineDocument now)
     {
-        var doc = Path.GetRelativePath(root, Path.GetFullPath(documentPath)).Replace('\\', '/');
+        var doc = Path.GetRelativePath(dir, path).Replace('\\', '/');
         var steps = new List<HistoryStep>();
         var taskIds = (now.Tasks ?? []).Select(t => t.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
 
@@ -45,12 +50,26 @@ internal sealed class GitHistory(string documentPath)
         return steps;
     }
 
+    /// <summary>
+    /// The state of the work on the document from the git repository it lives in; null when it is not in one
+    /// or git is not available.
+    /// </summary>
+    public static ProjectState? StateOf(string documentPath, ThroughlineDocument now)
+    {
+        try
+        {
+            var git = new GitHistory(documentPath);
+            return ProjectState.Compute(now, git.Read(now), git.Branches());
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
+    }
+
     /// <summary>Local and remote branches, by short name.</summary>
-    public static IReadOnlyList<string> Branches() =>
+    public IReadOnlyList<string> Branches() =>
         Git("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes").Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>The document as it was at the commit; null if it could not be read without errors.</summary>
-    private static ThroughlineDocument? At(string sha, string doc)
+    private ThroughlineDocument? At(string sha, string doc)
     {
         var files = Git("ls-tree", "-r", "--name-only", sha, "--", doc).Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Where(f => f.EndsWith(".yaml", StringComparison.Ordinal) || f.EndsWith(".json", StringComparison.Ordinal)).ToList();
@@ -62,9 +81,11 @@ internal sealed class GitHistory(string documentPath)
         return loaded.Success ? loaded.Document : null;
     }
 
-    private static string Git(params string[] args)
+    private string Git(params string[] args) => Run(dir, args);
+
+    private static string Run(string workingDirectory, params string[] args)
     {
-        var psi = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        var psi = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = workingDirectory };
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("Не вдалося запустити git.");
         var output = p.StandardOutput.ReadToEnd();

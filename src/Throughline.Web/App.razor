@@ -84,7 +84,7 @@
 
             @if (chain is not null && tab == View.PlanTab)
             {
-                <PlanGraph Chain="chain" Focus="@node" OnFocus="SelectKey" />
+                <PlanGraph Chain="chain" State="state" Focus="@node" OnFocus="SelectKey" />
             }
             else if (chain is not null)
             {
@@ -112,7 +112,7 @@
                 <button class="nav" @onclick="() => Go(new View(View.EditorTab, node))" title="Відкрити в редакторі">Редагувати</button>
                 <button class="close" @onclick="Close" title="Закрити (Esc)" aria-label="Закрити панель">×</button>
             </div>
-            <DetailPanel Chain="chain" Node="@node" OnSelect="SelectKey" />
+            <DetailPanel Chain="chain" State="state" Node="@node" OnSelect="SelectKey" />
         </aside>
     }
 </div>
@@ -139,6 +139,9 @@
 
     // The panel follows clicks on the plan and links tabs; the editor has its own form.
     private bool SideOpen => tab != View.EditorTab && node is not null && chain is not null;
+
+    /// <summary>The state of the work from git, opened together with the folder; null for the sample and drafts.</summary>
+    private ProjectState? state;
 
     private int OpenDecisions => chain?.Decisions.Values.Count(d => d.IsOpen) ?? 0;
 
@@ -196,6 +199,7 @@
     private void LoadSample()
     {
         restored = false;
+        state = null;
         Remember();
         Show(Sample(), SampleName);
     }
@@ -204,12 +208,23 @@
     private async Task Open(ElementReference input)
     {
         var picked = await JS.InvokeAsync<List<FileText>>("throughline.readFiles", input);
-        var texts = picked.Where(f => f.Path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || f.Path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase)
-                                   || f.Path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)).ToList();
+        // The state of the work that CI computed from git (throughline state) may lie beside the document.
+        var stateFile = picked.FirstOrDefault(f => f.Path.Split('/')[^1] == ProjectState.FileName);
+        var texts = picked.Where(f => f != stateFile && (f.Path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || f.Path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase)
+                                   || f.Path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))).ToList();
         if (texts.Count == 0) return;
         var name = texts.Count == 1 ? texts[0].Path : texts[0].Path.Split('/')[0];
         Remember();
+        state = ReadState(stateFile?.Text);
         Show(texts, name);
+    }
+
+    /// <summary>The state of the work, if the file is one; a broken file shows the plan without state.</summary>
+    private static ProjectState? ReadState(string? json)
+    {
+        if (json is null) return null;
+        try { return System.Text.Json.JsonSerializer.Deserialize<ProjectState>(json, DocumentJson.Options); }
+        catch (System.Text.Json.JsonException) { return null; }
     }
 
     /// <summary>Replaces the document with files: a file, a folder, the sample, the draft, or an undo.</summary>
