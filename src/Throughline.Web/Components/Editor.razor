@@ -218,11 +218,17 @@
                 <div class="form">
                     <TextField Label="Ідентифікатор" Required Code Value="@x.Id" OnChange="@(v => Rename(v, n => DocumentEdits.RenameDecision(Doc, x.Id!, n), n => $"dec:{n}"))" />
                     <TextField Label="Питання" Required Value="@x.Question" OnChange="v => Edit(() => x.Question = v)" Wide />
+                    <TextField Label="Контекст" Multiline Value="@x.Description" OnChange="v => Edit(() => x.Description = v)" Wide
+                               Hint="Чому постало питання і що від нього залежить." />
                     <ListField Label="Варіанти" Lines Value="@x.Options" OnChange="v => Edit(() => x.Options = v)" />
                     <TextField Label="Хто вирішує" Value="@x.Owner" OnChange="v => Edit(() => x.Owner = v)" />
+                    <TextField Label="Хто вирішує, якщо власники не згодні" Value="@x.EscalateTo" OnChange="v => Edit(() => x.EscalateTo = v)" />
                     <TextField Label="Ухвалене рішення" Value="@x.Choice" OnChange="v => Edit(() => x.Choice = v)" Wide
                                Hint="Поки поле порожнє, рішення відкрите: роботу, що на нього чекає, не завершити." />
-                    <TextField Label="Опис" Multiline Value="@x.Description" OnChange="v => Edit(() => x.Description = v)" Wide />
+                    <TextField Label="Чому саме так" Multiline Value="@x.Rationale" OnChange="v => Edit(() => x.Rationale = v)" Wide />
+                    <TextField Label="Наслідки" Multiline Value="@x.Consequences" OnChange="v => Edit(() => x.Consequences = v)" Wide />
+                    <TextField Label="Замінює рішення" Code Value="@x.Supersedes" OnChange="v => Edit(() => x.Supersedes = v)"
+                               Hint="Ухвалене рішення не переписують: нове рішення замінює старе, а старе лишається історією." />
                     @Links("Чекають на рішення", Chain.WaitingFor(x.Id ?? "").Select(id => (Chain.Stories.ContainsKey(id) ? $"story:{id}" : $"task:{id}", id)))
                 </div>
                 break;

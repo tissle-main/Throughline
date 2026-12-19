@@ -487,14 +487,34 @@
             "type": "string",
             "minLength": 1
           },
+          "escalate_to": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Хто вирішує, якщо власники зачепленої роботи не згодні."
+          },
           "decision": {
             "type": "string",
             "minLength": 1,
             "description": "Ухвалений варіант; поки поля немає, рішення відкрите."
           },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Чому вибрано саме цей варіант."
+          },
+          "consequences": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Що випливає з рішення: що стає простіше, складніше або що доведеться зробити."
+          },
+          "supersedes": {
+            "$ref": "#/$defs/id",
+            "description": "Рішення, яке це замінює; замінене лишається історією."
+          },
           "description": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "Контекст: чому постало питання і що від нього залежить."
           }
         }
       },
