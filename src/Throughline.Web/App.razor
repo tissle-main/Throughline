@@ -112,7 +112,7 @@
                 <button class="nav" @onclick="() => Go(new View(View.EditorTab, node))" title="Відкрити в редакторі">Редагувати</button>
                 <button class="close" @onclick="Close" title="Закрити (Esc)" aria-label="Закрити панель">×</button>
             </div>
-            <DetailPanel Chain="chain" State="state" Node="@node" OnSelect="SelectKey" />
+            <DetailPanel Chain="chain" State="state" Tests="tests" Node="@node" OnSelect="SelectKey" />
         </aside>
     }
 </div>
@@ -142,6 +142,9 @@
 
     /// <summary>The state of the work from git, opened together with the folder; null for the sample and drafts.</summary>
     private ProjectState? state;
+
+    /// <summary>Tests of the criteria (throughline tests), opened together with the folder.</summary>
+    private TestCoverage? tests;
 
     private int OpenDecisions => chain?.Decisions.Values.Count(d => d.IsOpen) ?? 0;
 
@@ -200,6 +203,7 @@
     {
         restored = false;
         state = null;
+        tests = null;
         Remember();
         Show(Sample(), SampleName);
     }
@@ -210,19 +214,21 @@
         var picked = await JS.InvokeAsync<List<FileText>>("throughline.readFiles", input);
         // The state of the work that CI computed from git (throughline state) may lie beside the document.
         var stateFile = picked.FirstOrDefault(f => f.Path.Split('/')[^1] == ProjectState.FileName);
-        var texts = picked.Where(f => f != stateFile && DocumentFolder.IsDocumentFile(f.Path)).ToList();
+        var testsFile = picked.FirstOrDefault(f => f.Path.Split('/')[^1] == TestCoverage.FileName);
+        var texts = picked.Where(f => DocumentFolder.IsDocumentFile(f.Path)).ToList();
         if (texts.Count == 0) return;
         var name = texts.Count == 1 ? texts[0].Path : texts[0].Path.Split('/')[0];
         Remember();
-        state = ReadState(stateFile?.Text);
+        state = Read<ProjectState>(stateFile?.Text);
+        tests = Read<TestCoverage>(testsFile?.Text);
         Show(texts, name);
     }
 
-    /// <summary>The state of the work, if the file is one; a broken file shows the plan without state.</summary>
-    private static ProjectState? ReadState(string? json)
+    /// <summary>A file CI wrote beside the document (state, tests); a broken file is left out.</summary>
+    private static T? Read<T>(string? json) where T : class
     {
         if (json is null) return null;
-        try { return System.Text.Json.JsonSerializer.Deserialize<ProjectState>(json, DocumentJson.Options); }
+        try { return System.Text.Json.JsonSerializer.Deserialize<T>(json, DocumentJson.Options); }
         catch (System.Text.Json.JsonException) { return null; }
     }
 

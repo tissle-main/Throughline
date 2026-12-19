@@ -19,7 +19,7 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet restore Throughline.slnx
       - run: dotnet build Throughline.slnx --no-restore -c Release
-      - run: dotnet test Throughline.slnx --no-build -c Release --logger "console;verbosity=normal"
+      - run: dotnet test Throughline.slnx --no-build -c Release --logger "console;verbosity=normal" --logger trx --results-directory TestResults
       - name: Перевірка документа
         run: dotnet run --project src/Throughline.Cli -c Release --no-build -- check "$DOC"
       - name: MCP-сервер відповідає
@@ -40,7 +40,11 @@ jobs:
           dotnet run --project src/Throughline.Cli -c Release --no-build -- impact "../base/$DOC" "$DOC" >> "$GITHUB_STEP_SUMMARY"
       - name: Стан робіт
         run: dotnet run --project src/Throughline.Cli -c Release --no-build -- state "$DOC" throughline.state.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Тести критеріїв
+        run: dotnet run --project src/Throughline.Cli -c Release --no-build -- tests "$DOC" . --trx TestResults --out throughline.tests.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: throughline-state
-          path: throughline.state.json
+          path: |
+            throughline.state.json
+            throughline.tests.json

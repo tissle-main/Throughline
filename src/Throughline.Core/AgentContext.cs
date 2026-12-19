@@ -11,7 +11,8 @@ namespace Throughline.Core;
 public static class AgentContext
 {
     /// <param name="state">The state of the work from git, if known.</param>
-    public static string? ForTask(Chain chain, string taskId, ProjectState? state = null)
+    /// <param name="tests">Tests marked with the criteria they check, if known.</param>
+    public static string? ForTask(Chain chain, string taskId, ProjectState? state = null, TestCoverage? tests = null)
     {
         if (!chain.Tasks.TryGetValue(taskId, out var task)) return null;
         var doc = chain.Document;
@@ -53,6 +54,10 @@ public static class AgentContext
                     if (!covers.Contains(key)) continue;
                     sb.AppendLine($"- **{key}** {a.Text}{(a.Checks is { Count: > 0 } c ? $" (перевіряє {string.Join(", ", c)})" : "")}");
                     texts.Add(a.Text);
+                    if (tests?.Criteria.GetValueOrDefault(key) is { } marked)
+                        sb.AppendLine(marked.Count == 0
+                            ? "  Тестів ще немає."
+                            : "  Тести: " + string.Join("; ", marked.Select(t => $"{t.Test} ({t.File}:{t.Line}{(t.Outcome is { } o ? $", {o}" : "")})")));
                 }
                 var others = (story.Acceptance ?? []).Where(a => !covers.Contains(Chain.Key(story.Id, a.Id))).Select(a => Chain.Key(story.Id, a.Id)).ToList();
                 if (others.Count > 0) sb.AppendLine($"Інші критерії історії закривають інші задачі: {string.Join(", ", others)}.");
