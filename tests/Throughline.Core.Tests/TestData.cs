@@ -9,7 +9,7 @@ internal static class TestData
 
     /// <summary>The sample folder: path relative to it and text of every file.</summary>
     public static List<(string Path, string Text)> RoomBookingFiles() =>
-        [.. Directory.EnumerateFiles(SampleFolder, "*.yaml", SearchOption.AllDirectories)
+        [.. Directory.EnumerateFiles(SampleFolder, "*" + DocumentFolder.Extension, SearchOption.AllDirectories)
             .Select(f => (Path.GetRelativePath(SampleFolder, f).Replace('\\', '/'), File.ReadAllText(f)))];
 
     public static LoadResult Load(string yaml) => DocumentYaml.Load(yaml);

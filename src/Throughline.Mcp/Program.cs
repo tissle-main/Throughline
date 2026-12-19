@@ -3,7 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Throughline.Mcp;
 
-// throughline-mcp [шлях]: шлях до документа — тека .throughline/ чи файл *.throughline.yaml.
+// throughline-mcp [шлях]: шлях до документа — тека .throughline/ чи файл *.thrln.
 // Без аргументу — змінна THROUGHLINE_DOC, інакше .throughline у поточній теці.
 var path = args.FirstOrDefault() ?? Environment.GetEnvironmentVariable("THROUGHLINE_DOC") ?? ".throughline";
 

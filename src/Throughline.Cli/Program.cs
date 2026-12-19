@@ -6,7 +6,7 @@ using Throughline.Yaml;
 // throughline check <path>          — перевірка документа; код 1, якщо є помилки.
 // throughline impact <base> <head>  — аналіз впливу між двома версіями (Markdown у stdout).
 // throughline state <path> [<out>]  — стан робіт з історії git поточної гілки (Markdown у stdout, JSON у <out>).
-// <path> — файл (*.throughline.yaml) або тека (.throughline/).
+// <path> — файл (*.thrln) або тека (.throughline/).
 
 var console = Console.Out;
 switch (args)

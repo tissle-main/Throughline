@@ -48,9 +48,9 @@ public static partial class DocumentYamlWriter
         if (requirements is not null) files[DocumentFolder.Requirements] = WriteRoot(new JsonObject { ["requirements"] = requirements.DeepClone() }, null, sections: true);
         if (decisions is not null) files[DocumentFolder.Decisions] = WriteRoot(new JsonObject { ["decisions"] = decisions.DeepClone() }, null, sections: true);
         foreach (var s in stories ?? [])
-            if (s is JsonObject o) files[$"{DocumentFolder.Stories}{o["id"]?.GetValue<string>()}.yaml"] = WriteRoot(o, null, sections: false);
+            if (s is JsonObject o) files[$"{DocumentFolder.Stories}{o["id"]?.GetValue<string>()}{DocumentFolder.Extension}"] = WriteRoot(o, null, sections: false);
         foreach (var t in tasks ?? [])
-            if (t is JsonObject o) files[$"{DocumentFolder.Tasks}{o["id"]?.GetValue<string>()}.yaml"] = WriteRoot(o, TaskOrder, sections: false);
+            if (t is JsonObject o) files[$"{DocumentFolder.Tasks}{o["id"]?.GetValue<string>()}{DocumentFolder.Extension}"] = WriteRoot(o, TaskOrder, sections: false);
         return files;
     }
 

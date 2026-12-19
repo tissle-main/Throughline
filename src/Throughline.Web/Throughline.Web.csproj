@@ -14,6 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The sample folder ships inside the app, so the first screen needs no request. -->
-    <EmbeddedResource Include="..\..\samples\roombooking\**\*.yaml" LogicalName="sample/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\samples\roombooking\**\*.thrln" LogicalName="sample/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

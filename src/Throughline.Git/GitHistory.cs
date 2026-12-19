@@ -72,7 +72,7 @@ public sealed class GitHistory(string documentPath)
     private ThroughlineDocument? At(string sha, string doc)
     {
         var files = Git("ls-tree", "-r", "--name-only", sha, "--", doc).Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Where(f => f.EndsWith(".yaml", StringComparison.Ordinal) || f.EndsWith(".json", StringComparison.Ordinal)).ToList();
+            .Where(DocumentFolder.IsDocumentFile).ToList();
         if (files.Count == 0) return null;
         var single = files.Count == 1 && files[0] == doc;
         var loaded = single
