@@ -65,4 +65,20 @@ public static class DocumentYaml
         }
         return DocumentFolder.Load(json, d);
     }
+
+    /// <summary>
+    /// Loads a document from disk: a folder (every *.yaml under it, by path relative to it) or one file.
+    /// A path that does not exist is an error.
+    /// </summary>
+    public static LoadResult LoadPath(string path)
+    {
+        if (Directory.Exists(path))
+            return LoadFiles([.. Directory.EnumerateFiles(path, "*.yaml", SearchOption.AllDirectories)
+                .Order(StringComparer.Ordinal)
+                .Select(f => (System.IO.Path.GetRelativePath(path, f).Replace('\\', '/'), File.ReadAllText(f)))]);
+        if (File.Exists(path)) return Load(File.ReadAllText(path), path);
+        var d = new Diagnostics();
+        d.Error("syntax", $"Немає файлу чи теки {path}.");
+        return new LoadResult(null, null, d);
+    }
 }

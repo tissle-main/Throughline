@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- MCP server over stdio: read-only access to a throughline document for coding agents. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Throughline.Mcp</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>throughline-mcp</ToolCommandName>
+    <PackageId>Throughline.Mcp</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Throughline.Core\Throughline.Core.csproj" />
+    <ProjectReference Include="..\Throughline.Yaml\Throughline.Yaml.csproj" />
+  </ItemGroup>
+</Project>
