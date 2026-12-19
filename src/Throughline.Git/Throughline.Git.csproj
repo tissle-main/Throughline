@@ -4,6 +4,9 @@
     <RootNamespace>Throughline.Git</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Throughline.Core.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Throughline.Core\Throughline.Core.csproj" />
     <ProjectReference Include="..\Throughline.Yaml\Throughline.Yaml.csproj" />
   </ItemGroup>
