@@ -64,6 +64,12 @@
         {
             @Item($"dod:{x.Id}", x.Id, x.Text)
         }
+
+        @Section("Правила проєкту", Doc.Conventions?.Count, AddConvention, "Додати правило")
+        @foreach (var x in (Doc.Conventions ?? []).Where(x => Match(x.Id, x.Text)))
+        {
+            @Item($"conv:{x.Id}", x.Id, x.Text)
+        }
     </nav>
 
     <section class="ed-form" aria-label="Форма">
@@ -241,6 +247,14 @@
                 </div>
                 break;
 
+            case Convention x:
+                <div class="form">
+                    <TextField Label="Ідентифікатор" Required Code Value="@x.Id" OnChange="@(v => Rename(v, n => x.Id = n, n => $"conv:{n}"))" />
+                    <TextField Label="Правило" Required Multiline Value="@x.Text" OnChange="v => Edit(() => x.Text = v)" Wide
+                               Hint="Стек, архітектурні межі, стандарти коду: те, чого дотримується кожна задача. Агенти отримують ці правила разом із задачею." />
+                </div>
+                break;
+
             default:
                 <p class="none">Виберіть зліва бачення, ціль, вимогу, історію чи задачу, або додайте нове кнопкою «+».</p>
                 break;
@@ -268,7 +282,7 @@
     [Parameter] public string YamlFile { get; set; } = "";
     [Parameter] public IReadOnlyList<Diagnostic>? Diagnostics { get; set; }
 
-    /// <summary>A view key: "vision", "role:ID", "goal:ID", "term:TERM", "req:ID", "story:ID", "task:ID", "dec:ID", "dod:ID".</summary>
+    /// <summary>A view key: "vision", "role:ID", "goal:ID", "term:TERM", "req:ID", "story:ID", "task:ID", "dec:ID", "dod:ID", "conv:ID".</summary>
     [Parameter] public string? Selected { get; set; }
     [Parameter] public bool CanUndo { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
@@ -309,6 +323,7 @@
             "task" => Doc.Tasks?.FirstOrDefault(t => t.Id == id),
             "dec" => Doc.Decisions?.FirstOrDefault(x => x.Id == id),
             "dod" => Doc.DefinitionOfDone?.FirstOrDefault(x => x.Id == id),
+            "conv" => Doc.Conventions?.FirstOrDefault(x => x.Id == id),
             _ => null,
         };
     }
@@ -324,6 +339,7 @@
         WorkTask => "Задача: як це зробити; одна гілка, один PR",
         Decision => "Рішення",
         DodItem => "Definition of Done",
+        Convention => "Правило проєкту",
         _ => "",
     };
 
@@ -475,6 +491,13 @@
         return Added($"dod:{id}");
     }
 
+    private Task AddConvention()
+    {
+        var id = DocumentEdits.NextId((Doc.Conventions ?? []).Select(x => x.Id), "RULE-", 1);
+        (Doc.Conventions ??= []).Add(new Convention { Id = id, Text = "Нове правило проєкту." });
+        return Added($"conv:{id}");
+    }
+
     private async Task Delete()
     {
         switch (Find())
@@ -487,6 +510,7 @@
             case WorkTask t: Doc.Tasks!.Remove(t); break;
             case Decision x: Doc.Decisions!.Remove(x); break;
             case DodItem x: Doc.DefinitionOfDone!.Remove(x); break;
+            case Convention x: Doc.Conventions!.Remove(x); break;
         }
         await OnChanged.InvokeAsync();
         await OnSelect.InvokeAsync("vision");
@@ -505,7 +529,7 @@
     }
 
     // Diagnostics belong to the element their path points at: "stories[3].acceptance[1].checks" is a story.
-    private static readonly Regex PathPattern = new(@"^(vision\.roles|vision\.goals|glossary|requirements|stories|tasks|decisions|definition_of_done)\[(\d+)\]");
+    private static readonly Regex PathPattern = new(@"^(vision\.roles|vision\.goals|glossary|requirements|stories|tasks|decisions|definition_of_done|conventions)\[(\d+)\]");
 
     private string? KeyOf(Diagnostic d)
     {
@@ -523,6 +547,7 @@
             "tasks" => Doc.Tasks?.ElementAtOrDefault(i)?.Id is { } x ? $"task:{x}" : null,
             "decisions" => Doc.Decisions?.ElementAtOrDefault(i)?.Id is { } x ? $"dec:{x}" : null,
             "definition_of_done" => Doc.DefinitionOfDone?.ElementAtOrDefault(i)?.Id is { } x ? $"dod:{x}" : null,
+            "conventions" => Doc.Conventions?.ElementAtOrDefault(i)?.Id is { } x ? $"conv:{x}" : null,
             _ => null,
         };
     }

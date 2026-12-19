@@ -321,4 +321,12 @@ public class RulesTests
         Assert.Equal("cycle", e.Code);
         Assert.Contains("→", e.Message);
     }
+
+    [Fact]
+    public void ConventionsNeedIdAndText()
+    {
+        Assert.Empty(Load(Vision, Story, Task, "conventions: [{ id: RULE-1, text: Час у UTC }]").Diagnostics.Items);
+        Assert.Contains("required", Errors(Load(Vision, Story, Task, "conventions: [{ id: RULE-1 }]")));
+        Assert.Contains("duplicate-id", Errors(Load(Vision, Story, Task, "conventions: [{ id: RULE-1, text: А }, { id: RULE-1, text: Б }]")));
+    }
 }

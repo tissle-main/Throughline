@@ -540,6 +540,28 @@
         }
       },
       "uniqueItems": true
+    },
+    "conventions": {
+      "type": "array",
+      "description": "Правила проєкту: стек, архітектурні межі, стандарти коду. Контекст для людей і агентів; на них ніщо не посилається.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "uniqueItems": true
     }
   },
   "$defs": {

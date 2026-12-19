@@ -187,6 +187,13 @@
             @Chips("Забезпечують задачі", Chain.TasksProviding(id).Select(Task), "d", null)
             break;
 
+        case ("conv", var id) when Chain.Document.Conventions?.FirstOrDefault(x => x.Id == id) is { } conv:
+            <div>
+                <p class="tid">Правило проєкту · @id</p>
+                <h3>@conv.Text</h3>
+            </div>
+            break;
+
         case ("term", var term) when Chain.Document.Glossary?.FirstOrDefault(t => t.Term == term) is { } g:
             <div>
                 <p class="tid">Термін</p>

@@ -53,6 +53,7 @@ public static class Texts
         "task" => "Задача",
         "dec" => "Рішення",
         "dod" => "Definition of Done",
+        "conv" => "Правило проєкту",
         _ => "",
     };
 }

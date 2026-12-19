@@ -20,6 +20,7 @@ public sealed class ThroughlineDocument
     public List<WorkTask>? Tasks { get; set; }
     public List<Decision>? Decisions { get; set; }
     public List<DodItem>? DefinitionOfDone { get; set; }
+    public List<Convention>? Conventions { get; set; }
 }
 
 /// <summary>Why the product exists: the root of the chain. Belongs to the product, not to one release.</summary>
@@ -178,6 +179,16 @@ public sealed class Decision
 
 /// <summary>A Definition of Done condition shared by all work.</summary>
 public sealed class DodItem
+{
+    public string? Id { get; set; }
+    public string? Text { get; set; }
+}
+
+/// <summary>
+/// A rule of the project every piece of work follows: the stack, architectural boundaries, coding standards.
+/// Context for people and coding agents, next to the Definition of Done; nothing in the chain refers to it.
+/// </summary>
+public sealed class Convention
 {
     public string? Id { get; set; }
     public string? Text { get; set; }
