@@ -34,6 +34,7 @@ public static partial class Validator
         var requirements = Declare(doc.Requirements, "requirements", d, r => r.Id, r => r.Title, null);
         var decisions = Declare(doc.Decisions, "decisions", d, x => x.Id, x => x.Question, "питання (question)");
         var dod = Declare(doc.DefinitionOfDone, "definition_of_done", d, x => x.Id, x => x.Text, "текст (text)");
+        Declare(doc.Conventions, "conventions", d, x => x.Id, x => x.Text, "текст (text)");
 
         foreach (var (t, i) in (doc.Glossary ?? []).Select((t, i) => (t, i)))
         {
