@@ -42,7 +42,7 @@
 | --- | --- |
 | `src/Throughline.Core` | Модель формату, перевірка, зв'язки ланцюга (`Chain`), порядок задач (`Schedule`), правки з оновленням посилань. Лише BCL, без пакетів. |
 | `src/Throughline.Yaml` | Читання YAML (YamlDotNet → JSON → `Throughline.Core`), одним файлом чи текою, і запис назад. |
-| `src/Throughline.Cli` | Утиліта для CI (`dotnet tool`, команда `throughline`): `check` перевіряє документ, `impact` порівнює дві версії й пише аналіз впливу в Markdown. |
+| `src/Throughline.Cli` | Утиліта для CI (`dotnet tool`, команда `throughline`): `check` перевіряє документ, `impact` порівнює дві версії й пише аналіз впливу в Markdown, `state` обчислює стан робіт з історії git (задачі зроблені / в роботі, підозрілі зв'язки, розходження з планом). |
 | `src/Throughline.Mcp` | MCP-сервер для coding-агентів (stdio, лише читання): `task_context` — усе для однієї задачі (критерії, вимоги, рішення, DoD, правила проєкту, терміни), `ready_tasks`, `check`, `impact`. |
 | `src/Throughline.Web` | Сайт на Blazor WebAssembly: план за кроками, граф ланцюга, бічна панель, редактор. |
 | `tests/Throughline.Core.Tests` | xUnit: ланцюг прикладу RoomBooking; правила перевірки; правки; запис YAML. |
@@ -54,6 +54,7 @@ dotnet test Throughline.slnx
 dotnet run --project src/Throughline.Web
 dotnet run --project src/Throughline.Cli -- check samples/roombooking
 dotnet run --project src/Throughline.Cli -- impact <тека base> samples/roombooking
+dotnet run --project src/Throughline.Cli -- state samples/roombooking throughline.state.json
 ```
 
 ### MCP для coding-агентів

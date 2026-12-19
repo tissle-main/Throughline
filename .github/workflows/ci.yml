@@ -38,3 +38,5 @@ jobs:
         run: |
           git worktree add ../base "origin/${{ github.base_ref }}"
           dotnet run --project src/Throughline.Cli -c Release --no-build -- impact "../base/$DOC" "$DOC" >> "$GITHUB_STEP_SUMMARY"
+      - name: Стан робіт
+        run: dotnet run --project src/Throughline.Cli -c Release --no-build -- state "$DOC" throughline.state.json >> "$GITHUB_STEP_SUMMARY"

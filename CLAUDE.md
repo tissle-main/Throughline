@@ -6,7 +6,7 @@
 
 Throughline — контроль змін наміру для невеликої команди (BA, PM, розробники, QA, клієнт): ланцюг ціль → вимога → історія → критерій → задача → тест → код, де кожна зміна видима з аналізом впливу, а розходження з кодом знаходяться з git і CI. Аналіз впливу детермінований (обхід графа); AI додається поверх: готує зміну, а вноситься вона лише після погодження людьми, яких стосується. Середовище — єдине джерело *наміру* (навіщо, що, як перевірити, хто вирішив); код і git лишаються правдою про поведінку й стан. Бачення й ролі — у README.
 
-Зараз у репозиторії: формат файлу **throughline/1** — ланцюг бачення (ролі, цілі з пріоритетом, словник) → User Stories → критерії приймання → задачі, поряд — вимоги (`functional`/`quality`/`constraint`/`interface`), рішення (короткі ADR: контекст, вибір, `rationale`, `consequences`, заміна через `supersedes`), Definition of Done, правила проєкту (`conventions`: стек, межі, стандарти — контекст для агентів); без дат, оцінок і статусу — сайт на Blazor WebAssembly, що показує ланцюг і розриви в ньому, і утиліта `throughline` (`src/Throughline.Cli`): `check` і `impact` — аналіз впливу між двома версіями (`Impact` у Core: намір, виконання, контекст; зачеплені історії й задачі; хто погоджує), який CI пише в підсумок PR; MCP-сервер `throughline-mcp` (`src/Throughline.Mcp`, офіційний C# SDK, stdio, лише читання): `task_context`, `ready_tasks`, `check`, `impact` — текст будує `AgentContext` у Core. Логіка з `Throughline.Core` (`Validator`, `Chain`, `DocumentEdits`) — основа сервісу для агентів, тому вона не залежить від UI.
+Зараз у репозиторії: формат файлу **throughline/1** — ланцюг бачення (ролі, цілі з пріоритетом, словник) → User Stories → критерії приймання → задачі, поряд — вимоги (`functional`/`quality`/`constraint`/`interface`), рішення (короткі ADR: контекст, вибір, `rationale`, `consequences`, заміна через `supersedes`), Definition of Done, правила проєкту (`conventions`: стек, межі, стандарти — контекст для агентів); без дат, оцінок і статусу — сайт на Blazor WebAssembly, що показує ланцюг і розриви в ньому, і утиліта `throughline` (`src/Throughline.Cli`): `check` і `impact` — аналіз впливу між двома версіями (`Impact` у Core: намір, виконання, контекст; зачеплені історії й задачі; хто погоджує), який CI пише в підсумок PR; команда `state` — стан робіт з історії git (`ProjectState` у Core: задачі зроблені / в роботі, критерії, історії, підозрілі зв'язки, розходження з планом; `GitHistory` у Cli читає git); MCP-сервер `throughline-mcp` (`src/Throughline.Mcp`, офіційний C# SDK, stdio, лише читання): `task_context`, `ready_tasks`, `check`, `impact` — текст будує `AgentContext` у Core. Логіка з `Throughline.Core` (`Validator`, `Chain`, `DocumentEdits`) — основа сервісу для агентів, тому вона не залежить від UI.
 
 ## Джерела правди
 
@@ -22,6 +22,7 @@ dotnet test Throughline.slnx
 dotnet run --project src/Throughline.Web
 dotnet run --project src/Throughline.Cli -- check samples/roombooking
 dotnet run --project src/Throughline.Cli -- impact <base> <head>
+dotnet run --project src/Throughline.Cli -- state samples/roombooking throughline.state.json
 ```
 
 ## Правила коду
@@ -46,7 +47,7 @@ dotnet run --project src/Throughline.Cli -- impact <base> <head>
 
 Узгоджено, у такому порядку (спершу специфікація, потім код):
 
-- [ ] **Стан із git.** `dotnet tool` у CI читає git і PR і пише `throughline.state.json` поруч із сайтом. Задача: не почата / в роботі (гілка `T-12-…` або відкритий PR із `Closes: T-12`) / зроблена (PR злито). Критерій виконано, коли зроблено всі його задачі й немає підозрілих зв'язків; історія — коли виконано всі критерії й DoD. Підозрілі зв'язки й зняття підозри (`Reviewed: T-12`, нова задача) — за розділом «Стан» у SPEC; редакційні зміни (`Editorial:`) підозри не створюють. Попередження дрейфу: PR без `Closes:`, задача зроблена, а для її критеріїв немає тестів.
+- [ ] **Стан на сайті й у MCP.** Pages публікує `throughline.state.json` поруч із сайтом; сайт фарбує задачі, критерії й історії за станом і показує підозрілі зв'язки; `ready_tasks` і `task_context` в MCP враховують стан.
 - [ ] **Тести як ланка.** Тест позначає критерій у коді: `[Trait("AC", "US-08/AC-2")]`. Утиліта зіставляє позначки з результатами тестів; попередження: критерій без тесту, тест на неіснуючий критерій. QA бачить тести критерію в панелі.
 - [ ] **Редактор робить PR.** Сайт через GitHub (OAuth чи GitHub App) створює гілку й PR зі змінами з редактора: BA, PM і клієнт працюють у формах, git лишається транспортом.
 
