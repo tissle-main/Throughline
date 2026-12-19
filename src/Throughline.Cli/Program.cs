@@ -1,8 +1,11 @@
+using System.Text.Json;
+using Throughline.Cli;
 using Throughline.Core;
 using Throughline.Yaml;
 
 // throughline check <path>          — перевірка документа; код 1, якщо є помилки.
 // throughline impact <base> <head>  — аналіз впливу між двома версіями (Markdown у stdout).
+// throughline state <path> [<out>]  — стан робіт з історії git поточної гілки (Markdown у stdout, JSON у <out>).
 // <path> — файл (*.throughline.yaml) або тека (.throughline/).
 
 var console = Console.Out;
@@ -12,11 +15,16 @@ switch (args)
         return Check(path);
     case ["impact", var before, var after]:
         return Compare(before, after);
+    case ["state", var path]:
+        return State(path, null);
+    case ["state", var path, var output]:
+        return State(path, output);
     default:
         Console.Error.WriteLine("""
             Використання:
               throughline check <файл або тека>
               throughline impact <base> <head>
+              throughline state <файл або тека> [<куди писати JSON>]
             """);
         return 2;
 }
@@ -44,6 +52,21 @@ int Compare(string beforePath, string afterPath)
     // A document that did not exist before is compared with an empty one: everything in it is new.
     var before = File.Exists(beforePath) || Directory.Exists(beforePath) ? Load(beforePath).Document : null;
     console.Write(Impact.ToMarkdown(Impact.Compare(before ?? new ThroughlineDocument(), after.Document)));
+    return 0;
+}
+
+int State(string path, string? output)
+{
+    var now = Load(path);
+    if (!now.Success || now.Document is null || now.Chain is null)
+    {
+        console.WriteLine($"Документ у {path} має помилки, стан не обчислено.");
+        return 1;
+    }
+    var state = ProjectState.Compute(now.Document, new GitHistory(path).Read(now.Document), GitHistory.Branches());
+    console.Write(state.ToMarkdown(now.Chain));
+    if (output is not null)
+        File.WriteAllText(output, JsonSerializer.Serialize(state, new JsonSerializerOptions(DocumentJson.WriteOptions) { WriteIndented = true }));
     return 0;
 }
 
