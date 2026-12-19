@@ -14,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Throughline.Core\Throughline.Core.csproj" />
     <ProjectReference Include="..\Throughline.Yaml\Throughline.Yaml.csproj" />
+    <ProjectReference Include="..\Throughline.Git\Throughline.Git.csproj" />
   </ItemGroup>
 </Project>

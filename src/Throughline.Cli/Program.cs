@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Throughline.Cli;
+using Throughline.Git;
 using Throughline.Core;
 using Throughline.Yaml;
 
@@ -63,7 +63,8 @@ int State(string path, string? output)
         console.WriteLine($"Документ у {path} має помилки, стан не обчислено.");
         return 1;
     }
-    var state = ProjectState.Compute(now.Document, new GitHistory(path).Read(now.Document), GitHistory.Branches());
+    var git = new GitHistory(path);
+    var state = ProjectState.Compute(now.Document, git.Read(now.Document), git.Branches());
     console.Write(state.ToMarkdown(now.Chain));
     if (output is not null)
         File.WriteAllText(output, JsonSerializer.Serialize(state, new JsonSerializerOptions(DocumentJson.WriteOptions) { WriteIndented = true }));

@@ -81,6 +81,10 @@
                 <p class="tid">Історія @id@Prio(Chain.PriorityOf(story))@(story.Owner is { } so ? $" · власник: {so}" : "")</p>
                 <h3>@story.Title</h3>
                 <p class="story"><b>@role2</b> хоче @story.Want@(story.SoThat is { } st ? $", щоб {st}" : "").</p>
+                @if (State?.Stories.GetValueOrDefault(id) is { } ss)
+                {
+                    <p class="meta">@(ss.Done ? "Готова: виконано всі критерії." : $"Виконано критеріїв: {ss.CriteriaDone} з {ss.Criteria}.")</p>
+                }
             </div>
             @Chips("Навіщо", (story.Goals ?? []).Select(Goal), "u", "Історія не посилається на жодну ціль")
             @Blocked(story.Decisions)
@@ -109,6 +113,10 @@
             <div>
                 <p class="tid">Критерій приймання @c.Criterion.Id · історія @c.Story.Id</p>
                 <h3>@c.Criterion.Text</h3>
+                @if (State?.Criteria.GetValueOrDefault(key) is { } cs)
+                {
+                    <p class="meta">@(cs.Done ? "Виконано." : cs.Waiting.Count > 0 ? $"Ще не виконано: чекає на {string.Join(", ", cs.Waiting)}." : "Ще не виконано: є підозра щодо зробленого.")</p>
+                }
             </div>
             @Chips("Історія", [Story(c.Story)], "u", null)
             @Chips("Перевіряє вимоги", (c.Criterion.Checks ?? []).Select(Req), "r", null)
@@ -120,6 +128,14 @@
                 <p class="tid">Задача @id@Prio(Chain.PriorityOf(task)) · одна гілка, один PR</p>
                 <h3>@task.Title</h3>
                 @if (task.DoneWhen is { } dw) { <p class="meta">Готово, коли: <b>@dw</b></p> }
+                @if (State?.Tasks.GetValueOrDefault(id) is { } status)
+                {
+                    <p class="meta">Стан: <b>@(status.State switch { TaskState.Done => "зроблено", TaskState.InProgress => "у роботі", _ => State!.Ready.Contains(id) ? "не почато, можна починати" : "не почато" })</b>@(status.Commit is { } sha ? $" · {sha[..Math.Min(7, sha.Length)]}" : "")</p>
+                    @foreach (var doubt in State!.Suspect.Where(x => x.Task == id))
+                    {
+                        <p class="gap-note">Підозра: після завершення змінено @doubt.Key. Потрібна нова задача або «Reviewed: @id» від власника.</p>
+                    }
+                }
                 @if (Chain.Schedule is { } schedule)
                 {
                     var step = schedule.StepOf(id);
@@ -214,6 +230,9 @@
 
     /// <summary>A view key: "story:US-08", "req:REQ-016", "ac:US-08/AC-3", "vision"…</summary>
     [Parameter] public string? Node { get; set; }
+
+    /// <summary>The state of the work from git, if opened with the document.</summary>
+    [Parameter] public ProjectState? State { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
 
     private static string Prio(string? p) => p is null ? "" : $" · {Texts.PriorityName(p)}";

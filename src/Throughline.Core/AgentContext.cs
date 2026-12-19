@@ -10,7 +10,8 @@ namespace Throughline.Core;
 /// </summary>
 public static class AgentContext
 {
-    public static string? ForTask(Chain chain, string taskId)
+    /// <param name="state">The state of the work from git, if known.</param>
+    public static string? ForTask(Chain chain, string taskId, ProjectState? state = null)
     {
         if (!chain.Tasks.TryGetValue(taskId, out var task)) return null;
         var doc = chain.Document;
@@ -21,6 +22,17 @@ public static class AgentContext
         sb.AppendLine($"# Задача {task.Id}: {task.Title}");
         if (doc.Vision?.Product is { } product) sb.AppendLine($"Продукт: {product}.");
         if (chain.PriorityOf(task) is { } p) sb.AppendLine($"Пріоритет: {p}.");
+        if (state?.Tasks.GetValueOrDefault(taskId) is { } status)
+        {
+            sb.AppendLine("Стан: " + status.State switch
+            {
+                TaskState.Done => $"зроблено (коміт {status.Commit?[..Math.Min(7, status.Commit.Length)]}).",
+                TaskState.InProgress => "у роботі.",
+                _ => state.Ready.Contains(taskId) ? "не почато, можна починати." : "не почато.",
+            });
+            foreach (var s in state.Suspect.Where(s => s.Task == taskId))
+                sb.AppendLine($"Підозра: після завершення змінено {s.Key}. Перевірте, чи зроблене ще відповідає, і попросіть власника написати `Reviewed: {taskId}`, або зробіть нову задачу.");
+        }
         sb.AppendLine();
 
         var covers = task.Covers ?? [];
@@ -133,12 +145,16 @@ public static class AgentContext
         return sb.ToString();
     }
 
-    /// <summary>Tasks that can start now with no state from git: nothing to wait for and no open decision.</summary>
-    public static string Ready(Chain chain)
+    /// <summary>Tasks that can start now: nothing to wait for and no open decision; with the state from git, not started yet.</summary>
+    public static string Ready(Chain chain, ProjectState? state = null)
     {
         var sb = new StringBuilder();
-        var ready = chain.Schedule?.Ready(new HashSet<string>()) ?? [];
-        sb.AppendLine($"Готові до роботи задачі ({ready.Count}). Стану з git ще немає, тож це задачі першого кроку без відкритих рішень.");
+        IReadOnlyList<WorkTask> ready = state is null
+            ? chain.Schedule?.Ready(new HashSet<string>()) ?? []
+            : [.. state.Ready.Select(id => chain.Tasks[id])];
+        sb.AppendLine(state is null
+            ? $"Готові до роботи задачі ({ready.Count}). Стану з git немає, тож це задачі першого кроку без відкритих рішень."
+            : $"Можна починати ({ready.Count}): не почато, усе, на що чекають, зроблено, рішення ухвалено.");
         foreach (var t in ready) sb.AppendLine($"- {t.Id}: {t.Title}{(chain.PriorityOf(t) is { } p ? $" ({p})" : "")}");
         return sb.ToString();
     }

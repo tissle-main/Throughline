@@ -212,4 +212,11 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .sw.ready{border:1.5px solid var(--ok,#2f7d32)}
 .sw.blocked{border:1.5px solid var(--err)}
 .sw.must{border-bottom:1.5px solid var(--ink)}
+.ln-node.done rect{fill:color-mix(in srgb,var(--ok,#2f7d32) 14%,transparent)}
+.ln-node.doing rect{stroke:var(--up);stroke-width:1.5;stroke-dasharray:4 2}
+.ln-node.suspect rect{stroke:var(--warn,#b26a00);stroke-width:2}
+.sw.done,.sw.doing,.sw.suspect{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.sw.done{background:color-mix(in srgb,var(--ok,#2f7d32) 14%,transparent);border:1px solid var(--ok,#2f7d32)}
+.sw.doing{border:1.5px dashed var(--up)}
+.sw.suspect{border:2px solid var(--warn,#b26a00)}
 .lg .figs{display:inline-flex;gap:14px;font-size:14px}
