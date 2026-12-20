@@ -116,7 +116,7 @@ public static class AgentContext
                 var replaced = current != id ? $" (замінює {id})" : "";
                 sb.AppendLine(dec.IsOpen
                     ? $"- **{current}**{replaced} ВІДКРИТЕ: {dec.Question} Варіанти: {string.Join(" · ", dec.Options ?? [])}. Задачу не завершити, доки не вирішить {dec.Owner ?? "власник"}."
-                    : $"- **{current}**{replaced} {dec.Question} → **{dec.Choice}**{(dec.Rationale is { } why ? $". Чому: {why}" : "")}{(dec.Consequences is { } then ? $". Наслідки: {then}" : "")}");
+                    : $"- **{current}**{replaced} {dec.Question} → **{dec.Choice}**.{(dec.Rationale is { } why ? $" Чому: {Sentence(why)}" : "")}{(dec.Consequences is { } then ? $" Наслідки: {Sentence(then)}" : "")}");
             }
             sb.AppendLine();
         }
@@ -172,5 +172,12 @@ public static class AgentContext
         sb.AppendLine($"Помилок: {d.Errors.Count()}, попереджень: {d.Warnings.Count()}.");
         foreach (var x in d.Items) sb.AppendLine($"- {(x.Severity == Severity.Error ? "помилка" : "попередження")} `{x.Code}` {x}");
         return sb.ToString();
+    }
+
+    /// <summary>The text as a sentence: ends with one full stop (or its own "!", "?").</summary>
+    private static string Sentence(string text)
+    {
+        var t = text.Trim();
+        return t.Length == 0 || t[^1] is '.' or '!' or '?' or '…' ? t : t + ".";
     }
 }
