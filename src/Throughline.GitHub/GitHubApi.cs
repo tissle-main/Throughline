@@ -16,6 +16,9 @@ public sealed class GitHubApi(HttpClient http, string token)
 {
     public const string Root = "https://api.github.com/";
 
+    /// <summary>Who asks, for GitHub: required on every request from the server.</summary>
+    public const string UserAgent = "Throughline";
+
     /// <summary>Where a document folder is looked for first: the folder a team keeps it in.</summary>
     public const string DefaultFolder = ".throughline";
 
@@ -201,6 +204,8 @@ public sealed class GitHubApi(HttpClient http, string token)
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+        // GitHub refuses a request without User-Agent (403, not JSON). The browser sends its own and keeps it; the server has none.
+        if (!OperatingSystem.IsBrowser()) request.Headers.UserAgent.ParseAdd(UserAgent);
         return request;
     }
 
@@ -209,7 +214,8 @@ public sealed class GitHubApi(HttpClient http, string token)
     private static string Explain(HttpStatusCode status, string path, string text, string? accepted = null)
     {
         string? message = null;
-        try { message = JsonNode.Parse(text)?["message"]?.GetValue<string>(); } catch (JsonException) { }
+        try { message = JsonNode.Parse(text)?["message"]?.GetValue<string>(); }
+        catch (JsonException) { message = text.Trim() is { Length: > 0 } plain ? plain[..Math.Min(200, plain.Length)] : null; }
         // GitHub's own words, so a refusal can be told apart from another: "Resource not accessible by integration; потрібно: actions=read".
         var said = string.Join("; ", new[] { message, accepted is null ? null : $"потрібно: {accepted}" }.Where(x => !string.IsNullOrEmpty(x)));
         var github = said.Length == 0 ? "" : $" GitHub: «{said}».";

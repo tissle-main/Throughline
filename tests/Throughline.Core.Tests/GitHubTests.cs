@@ -14,6 +14,7 @@ public class GitHubTests
         public readonly Dictionary<string, (HttpStatusCode Status, string Body)> Routes = [];
         public readonly List<(string Route, string? Body, string? Auth)> Sent = [];
         public readonly Dictionary<string, byte[]> Files = [];
+        public readonly List<string> Agents = [];
 
         public FakeGitHub On(string route, object body, HttpStatusCode status = HttpStatusCode.OK)
         {
@@ -25,6 +26,7 @@ public class GitHubTests
         {
             var route = $"{request.Method} {request.RequestUri!.AbsoluteUri.Replace(GitHubApi.Root, "")}";
             Sent.Add((route, request.Content is null ? null : await request.Content.ReadAsStringAsync(cancel), request.Headers.Authorization?.ToString()));
+            Agents.Add(request.Headers.UserAgent.ToString());
             if (Files.TryGetValue(route, out var bytes)) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
             var (status, body) = Routes.TryGetValue(route, out var r) ? r : (HttpStatusCode.NotFound, """{"message":"Not Found"}""");
             return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
@@ -253,6 +255,7 @@ public class GitHubTests
         Assert.Equal("{\"tasks\":{}}", ci.Files["throughline.state.json"]);
         Assert.All(gh.Sent, s => Assert.Equal("Bearer tok", s.Auth));
         Assert.Null(await new GitHubApi(new HttpClient(gh), "tok").CiFiles("o/r", "other"));
+        Assert.All(gh.Agents, a => Assert.Equal(GitHubApi.UserAgent, a));
     }
 
     [Fact]
