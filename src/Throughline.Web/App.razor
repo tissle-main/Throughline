@@ -6,26 +6,22 @@
 
 <div class="app" @onkeydown="Key">
 <header class="bar">
-    <h1>@(Doc?.Vision?.Product ?? "Throughline")</h1>
-    <nav class="seg tabs" aria-label="Вкладки">
-        @foreach (var t in new[] { View.PlanTab, View.LinksTab, View.EditorTab })
+    <div class="brand">
+        <span class="mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 8h12M5 4l-3 4 3 4M11 4l3 4-3 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <b>Throughline</b>
+        <h1>@(Doc?.Vision?.Product ?? "")</h1>
+    </div>
+    <nav class="tabs" aria-label="Екрани">
+        @foreach (var t in View.Screens)
         {
             <button aria-pressed="@(tab == t ? "true" : "false")" @onclick="() => Go(new View(t, node))">@View.TabName(t)</button>
         }
+        <span class="sep" aria-hidden="true"></span>
+        @foreach (var t in View.Tools)
+        {
+            <button class="tool" aria-pressed="@(tab == t ? "true" : "false")" @onclick="() => Go(new View(t, node))">@View.TabName(t)</button>
+        }
     </nav>
-    @if (chain is not null)
-    {
-        <div class="figs">
-            <span><b>@chain.Stories.Count</b> @Svg.Plural(chain.Stories.Count, "історія", "історії", "історій")</span>
-            <span><b>@chain.Criteria.Count</b> @Svg.Plural(chain.Criteria.Count, "критерій", "критерії", "критеріїв")</span>
-            <span><b>@chain.Tasks.Count</b> @Svg.Plural(chain.Tasks.Count, "задача", "задачі", "задач")</span>
-            <span><b>@chain.Requirements.Count</b> @Svg.Plural(chain.Requirements.Count, "вимога", "вимоги", "вимог")</span>
-            @if (OpenDecisions > 0)
-            {
-                <span class="last"><b>@OpenDecisions</b> @Svg.Plural(OpenDecisions, "відкрите рішення", "відкриті рішення", "відкритих рішень")</span>
-            }
-        </div>
-    }
     <div class="files">
         <span class="mut small" title="@(folder ? $"Тека: {files.Count} файлів" : null)">@FileName</span>
         <label class="btn">
@@ -82,7 +78,11 @@
                 </details>
             }
 
-            @if (chain is not null && tab == View.PlanTab)
+            @if (chain is not null && tab == View.OverviewTab)
+            {
+                <OverviewScreen Chain="chain" State="state" Tests="tests" OnSelect="SelectKey" />
+            }
+            else if (chain is not null && tab == View.PlanTab)
             {
                 <PlanGraph Chain="chain" State="state" Focus="@node" OnFocus="SelectKey" />
             }
@@ -133,7 +133,7 @@
     private readonly Stack<string> undo = new();
     private bool restored;
     private string? node;
-    private string tab = View.LinksTab;
+    private string tab = View.OverviewTab;
     private readonly Trail trail = new();
     private bool navigating;
 
@@ -338,7 +338,7 @@
         navigating = !replace;
         Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
-            ["tab"] = view.Tab == View.LinksTab ? null : view.Tab,
+            ["tab"] = view.Tab == View.OverviewTab ? null : view.Tab,
             ["node"] = view.Node,
             ["task"] = null,
             ["req"] = null,
@@ -374,7 +374,7 @@
             .GroupBy(p => Uri.UnescapeDataString(p[0]))
             .ToDictionary(g => g.Key, g => g.Last() is var p && p.Length > 1 ? Uri.UnescapeDataString(p[1]) : "");
         string? Get(string key) => query.GetValueOrDefault(key) is { Length: > 0 } v ? v : null;
-        var tab = Get("tab") is View.PlanTab or View.EditorTab ? Get("tab")! : View.LinksTab;
+        var tab = Get("tab") is View.PlanTab or View.LinksTab or View.EditorTab ? Get("tab")! : View.OverviewTab;
         return new View(tab, Get("node"));
     }
 
