@@ -262,6 +262,7 @@ public class GitHubTests
             new { message = "Resource not accessible by integration" }, HttpStatusCode.Forbidden);
         var e = await Assert.ThrowsAsync<GitHubException>(() => new GitHubApi(new HttpClient(refused), "tok").CiFiles("o/r", "main"));
         Assert.Contains("Actions", e.Message);
+        Assert.Contains("Resource not accessible by integration", e.Message);
         Assert.Equal(403, e.Status);
 
         var gh = Artifacts();
