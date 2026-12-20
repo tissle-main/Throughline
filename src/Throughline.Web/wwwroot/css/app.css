@@ -391,3 +391,26 @@ button.c:hover{outline:2px solid var(--act);outline-offset:1px}
 .qa-dot.passed{background:var(--ok)}.qa-dot.failed{background:var(--err)}.qa-dot.skipped{background:var(--warn)}
 .qa-t .tk-state{display:inline-block;margin-bottom:4px}
 .qa-unknown{margin-top:24px}
+/* The client's screen */
+.cl-value{font-size:17px!important;color:var(--ink);max-width:820px}
+.cl-q{border:1px solid color-mix(in srgb,var(--warn) 30%,var(--rule));background:color-mix(in srgb,var(--warn) 5%,var(--bg));border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.cl-q-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.cl-q-top b{font-size:16px;font-weight:600;margin-right:auto}
+.cl-held{font-size:12px;font-weight:600;color:var(--warn)}
+.cl-desc{font-size:14px;margin:8px 0 0;color:var(--mut)}
+.cl-opts{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.cl-opts li{font-size:14px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 12px}
+.cl-q-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px}
+.cl-q-foot>span{margin-right:auto}
+.cl-answer{font:inherit;font-size:14px;font-weight:600;min-height:40px;padding:0 18px;border-radius:8px;border:0;background:var(--act);color:var(--bg);cursor:pointer}
+.cl-goals{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.cl-goals li{display:grid;grid-template-columns:12px 1fr auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--rule)}
+.cl-goals li:last-child{border-bottom:0}
+.cl-goals .ov-bar{max-width:280px}
+.cl-goal{font-size:15px;font-weight:500}
+.cl-dot{width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--rule)}
+.cl-dot.done{background:var(--ok)}.cl-dot.in-progress{background:var(--act)}.cl-dot.waiting{background:var(--warn)}
+.cl-stage{font-size:13px;color:var(--mut);white-space:nowrap}
+.cl-stage.done{color:var(--ok);font-weight:600}.cl-stage.in-progress{color:var(--act)}.cl-stage.waiting{color:var(--warn)}
+.cl-agreed{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:0;border-left:3px solid var(--ok);padding:6px 0 6px 12px;margin-bottom:12px;cursor:pointer}
+.cl-agreed:hover b{color:var(--act)}

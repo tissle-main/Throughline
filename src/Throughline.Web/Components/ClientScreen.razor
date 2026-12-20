@@ -1,0 +1,135 @@
+@* The client's screen: the questions waiting for their answer, the goals in plain words, what is agreed and what the product does not do. *@
+
+<div class="ov cl">
+    <div class="ov-head">
+        <div>
+            <h2>@(Vision?.Product ?? "Проєкт")</h2>
+            @if (!string.IsNullOrWhiteSpace(Vision?.Value)) { <p class="cl-value">@Vision.Value</p> }
+            @if (!string.IsNullOrWhiteSpace(Vision?.Problem)) { <p class="mut">Навіщо: @Vision.Problem</p> }
+        </div>
+    </div>
+
+    <div class="ov-cols">
+        <div class="ov-main">
+            <section class="ov-panel cl-ask">
+                <div class="ov-row">
+                    <h3>Потрібна ваша відповідь</h3>
+                    @if (brief.People.Count > 1)
+                    {
+                        <label class="dc-owner">
+                            <span class="mut small">Питання для</span>
+                            <select @key="peopleKey" @bind="person">
+                                @foreach (var p in brief.People) { <option value="@p">@p</option> }
+                                <option value="@Everyone">усіх</option>
+                            </select>
+                        </label>
+                    }
+                </div>
+                @if (Asked.Count == 0)
+                {
+                    <p class="mut">@(brief.Questions.Count == 0 ? "Відкритих питань немає: усе, що треба було вирішити, вирішено." : "Для вас питань немає.")</p>
+                }
+                @foreach (var q in Asked)
+                {
+                    var d = Chain.Decisions[q.Decision];
+                    <article class="cl-q">
+                        <div class="cl-q-top">
+                            <b>@(d.Question ?? q.Decision)</b>
+                            @if (q.Held > 0) { <span class="cl-held">від відповіді залежить @q.Held @Svg.Plural(q.Held, "задача", "задачі", "задач")</span> }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(d.Description)) { <p class="cl-desc">@d.Description</p> }
+                        @if (d.Options is { Count: > 0 } options)
+                        {
+                            <ul class="cl-opts" aria-label="Варіанти">
+                                @foreach (var o in options) { <li>@o</li> }
+                            </ul>
+                        }
+                        <div class="cl-q-foot">
+                            <span class="mut small">@string.Join(" · ", q.People) <span class="ov-id">@q.Decision</span></span>
+                            <button class="cl-answer" @onclick="@(() => OnDecision.InvokeAsync(q.Decision))">Відповісти</button>
+                        </div>
+                    </article>
+                }
+            </section>
+
+            <section class="ov-panel">
+                <h3>Що ми робимо</h3>
+                @if (brief.Goals.Count == 0) { <p class="mut">Цілей ще не записано.</p> }
+                <ul class="cl-goals">
+                    @foreach (var g in brief.Goals)
+                    {
+                        var goal = Chain.Document.Vision!.Goals!.First(x => x.Id == g.Goal);
+                        <li>
+                            <span class="cl-dot @g.Stage" aria-hidden="true"></span>
+                            <div>
+                                <button class="ov-link cl-goal" @onclick="@(() => OnSelect.InvokeAsync($"goal:{g.Goal}"))">@(goal.Text ?? g.Goal)</button>
+                                @if (goal.Priority is not null && goal.Priority != "must") { <span class="ov-tag">за можливості</span> }
+                                @if (!string.IsNullOrWhiteSpace(goal.Measure)) { <div class="mut small">Як зрозуміємо, що вийшло: @goal.Measure</div> }
+                                @if (g.Tasks > 0 && g.Stage is GoalStage.InProgress or GoalStage.Done) { <div class="ov-bar" role="img" aria-label="@($"Зроблено {g.Done} з {g.Tasks}")"><span class="done" style="width:@Svg.N(100.0 * g.Done / g.Tasks)%"></span></div> }
+                            </div>
+                            <span class="cl-stage @g.Stage">@StageName(g)</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        </div>
+
+        <div class="ov-side">
+            <section class="ov-panel">
+                <h3>Уже погоджено</h3>
+                @if (brief.Agreed.Count == 0) { <p class="mut">Поки нічого не вирішено.</p> }
+                @foreach (var id in brief.Agreed)
+                {
+                    var d = Chain.Decisions[id];
+                    <button class="cl-agreed" @onclick="@(() => OnDecision.InvokeAsync(id))">
+                        <span class="mut small">@(d.Question ?? id)</span>
+                        <b>@d.Choice</b>
+                        @if (!string.IsNullOrWhiteSpace(d.Rationale)) { <span class="small">@d.Rationale</span> }
+                    </button>
+                }
+            </section>
+
+            @if (Vision?.OutOfScope is { Count: > 0 } outOfScope)
+            {
+                <section class="ov-panel">
+                    <h3>Чого не буде</h3>
+                    <ul class="ov-list">
+                        @foreach (var x in outOfScope) { <li>@x</li> }
+                    </ul>
+                </section>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Chain Chain { get; set; } = default!;
+    [Parameter] public ProjectState? State { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+    [Parameter] public EventCallback<string> OnDecision { get; set; }
+
+    private const string Everyone = "*";
+    private ClientBrief brief = default!;
+    private string? person;
+    private string peopleKey = "";
+
+    private Vision? Vision => Chain.Document.Vision;
+
+    protected override void OnParametersSet()
+    {
+        brief = ClientBrief.Compute(Chain, State);
+        // Another document asks other people: start again from whom it asks first.
+        var key = string.Join("\n", brief.People);
+        if (key != peopleKey) (peopleKey, person) = (key, brief.Person);
+    }
+
+    private List<ClientQuestion> Asked => [.. brief.For(person == Everyone ? null : person)];
+
+    private static string StageName(ClientGoal g) => g.Stage switch
+    {
+        GoalStage.Done => "зроблено",
+        GoalStage.InProgress => g.Done > 0 ? $"в роботі · зроблено {g.Done} з {g.Tasks}" : "в роботі",
+        GoalStage.Waiting => $"чекає відповіді на {g.Waiting.Count} {Svg.Plural(g.Waiting.Count, "питання", "питання", "питань")}",
+        _ => g.Tasks == 0 ? "ще не сплановано" : "ще не почато",
+    };
+}
