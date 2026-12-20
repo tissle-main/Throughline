@@ -376,3 +376,18 @@ button.c:hover{outline:2px solid var(--act);outline-offset:1px}
 .tk-cmd .cm{color:#a9acb3}
 .stage:has(>.ov){background:var(--page)}
 .main{grid-template-rows:minmax(0,1fr);grid-row:3}
+
+/* Checks (QA) */
+.ov-v.bad{color:var(--err)}.ov-v.warn{color:var(--warn)}
+.ov-panel .ov-row .dc-pills{margin-bottom:12px}
+.qa-t{min-width:760px}
+.qa-t tr.attn th{box-shadow:inset 3px 0 0 var(--err)}
+.qa-story{font-size:12px;color:var(--mut);margin-top:4px}
+.qa-dec{color:var(--warn)}
+.qa-st{font-size:12px;font-weight:600;color:var(--mut)}
+.qa-st.passed{color:var(--ok)}.qa-st.failed{color:var(--err)}.qa-st.untested{color:var(--warn)}
+.qa-test{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;margin-top:4px;overflow-wrap:anywhere}
+.qa-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--rule)}
+.qa-dot.passed{background:var(--ok)}.qa-dot.failed{background:var(--err)}.qa-dot.skipped{background:var(--warn)}
+.qa-t .tk-state{display:inline-block;margin-bottom:4px}
+.qa-unknown{margin-top:24px}
