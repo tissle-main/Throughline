@@ -42,6 +42,17 @@ public static class OAuth
         origin is not null && allowed.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Any(a => string.Equals(a.TrimEnd('/'), origin, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// The token function's address as written in the settings: trimmed, https when written without a scheme
+    /// ("x.azurewebsites.net/api/token"); "" when it is not an http(s) address.
+    /// </summary>
+    public static string Endpoint(string? url)
+    {
+        var u = url?.Trim() ?? "";
+        if (u.Length > 0 && !u.Contains("://", StringComparison.Ordinal)) u = "https://" + u.TrimStart('/');
+        return Uri.TryCreate(u, UriKind.Absolute, out var parsed) && parsed.Scheme is "https" or "http" ? u : "";
+    }
+
     /// <summary>In the browser: asks the token server (Throughline.Auth) to exchange a code or a refresh token.</summary>
     public static async Task<TokenResult> Request(HttpClient http, string authUrl, string? code, string? refreshToken, CancellationToken cancel = default)
     {

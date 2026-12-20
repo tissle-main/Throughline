@@ -20,8 +20,10 @@ public sealed class GitHubSession(HttpClient http, IJSRuntime js, IConfiguration
     private Token? token;
     private bool restored;
 
-    public string ClientId => config["GitHub:ClientId"] ?? "";
-    public string AuthUrl => config["GitHub:AuthUrl"] ?? "";
+    public string ClientId => config["GitHub:ClientId"]?.Trim() ?? "";
+
+    /// <summary>The token function's address; one written without a scheme ("x.azurewebsites.net/api/token") is taken as https.</summary>
+    public string AuthUrl => OAuth.Endpoint(config["GitHub:AuthUrl"]);
     public string? InstallUrl => config["GitHub:AppSlug"] is { Length: > 0 } slug ? $"https://github.com/apps/{slug}/installations/new" : null;
 
     /// <summary>The site was published with a GitHub App; without one the GitHub buttons are hidden.</summary>
@@ -90,7 +92,8 @@ public sealed class GitHubSession(HttpClient http, IJSRuntime js, IConfiguration
     {
         TokenResult result;
         try { result = await OAuth.Request(http, AuthUrl, code, refresh); }
-        catch (HttpRequestException) { return "сервер входу недоступний"; }
+        catch (HttpRequestException) { return "сервер входу недоступний (перевірте адресу функції й AllowedOrigins у ній)"; }
+        catch (InvalidOperationException) { return "адреса сервера входу неправильна"; }
         catch (JsonException) { return "сервер входу відповів незрозуміло"; }
         if (result.AccessToken is null) return result.ErrorDescription ?? result.Error ?? "невідома помилка";
         token = new Token(result.AccessToken, result.ExpiresIn is { } s ? DateTimeOffset.UtcNow.AddSeconds(s) : null, result.RefreshToken);

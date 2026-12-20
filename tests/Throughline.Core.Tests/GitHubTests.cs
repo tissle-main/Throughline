@@ -179,6 +179,17 @@ public class GitHubTests
     }
 
     [Fact]
+    public void TokenEndpointIsAnAbsoluteAddress()
+    {
+        Assert.Equal("https://x.azurewebsites.net/api/token", OAuth.Endpoint(" x.azurewebsites.net/api/token\n"));
+        Assert.Equal("https://x.azurewebsites.net/api/token", OAuth.Endpoint("https://x.azurewebsites.net/api/token"));
+        Assert.Equal("http://localhost:7071/api/token", OAuth.Endpoint("http://localhost:7071/api/token"));
+        Assert.Equal("", OAuth.Endpoint(""));
+        Assert.Equal("", OAuth.Endpoint(null));
+        Assert.Equal("", OAuth.Endpoint("ftp://x/api/token"));
+    }
+
+    [Fact]
     public void OnlyTheSiteOriginsMayAskForAToken()
     {
         const string allowed = "https://a.github.io, http://localhost:5199/";
