@@ -80,7 +80,11 @@
 
             @if (chain is not null && tab == View.OverviewTab)
             {
-                <OverviewScreen Chain="chain" State="state" Tests="tests" OnSelect="SelectKey" />
+                <OverviewScreen Chain="chain" State="state" Tests="tests" OnSelect="SelectKey" OnDecision="@(id => Go(new View(View.DecisionsTab, id.Length > 0 ? $"dec:{id}" : null)))" />
+            }
+            else if (chain is not null && doc is not null && tab == View.DecisionsTab)
+            {
+                <DecisionsScreen Chain="chain" Doc="doc" State="state" Selected="@node" OnSelect="SelectKey" OnChanged="Changed" />
             }
             else if (chain is not null && tab == View.PlanTab)
             {
@@ -138,7 +142,8 @@
     private bool navigating;
 
     // The panel follows clicks on the plan and links tabs; the editor has its own form.
-    private bool SideOpen => tab != View.EditorTab && node is not null && chain is not null;
+    private bool SideOpen => tab != View.EditorTab && node is not null && chain is not null
+        && !(tab == View.DecisionsTab && node.StartsWith("dec:", StringComparison.Ordinal));
 
     /// <summary>The state of the work from git, opened together with the folder; null for the sample and drafts.</summary>
     private ProjectState? state;
@@ -374,7 +379,7 @@
             .GroupBy(p => Uri.UnescapeDataString(p[0]))
             .ToDictionary(g => g.Key, g => g.Last() is var p && p.Length > 1 ? Uri.UnescapeDataString(p[1]) : "");
         string? Get(string key) => query.GetValueOrDefault(key) is { Length: > 0 } v ? v : null;
-        var tab = Get("tab") is View.PlanTab or View.LinksTab or View.EditorTab ? Get("tab")! : View.OverviewTab;
+        var tab = Get("tab") is View.DecisionsTab or View.PlanTab or View.LinksTab or View.EditorTab ? Get("tab")! : View.OverviewTab;
         return new View(tab, Get("node"));
     }
 

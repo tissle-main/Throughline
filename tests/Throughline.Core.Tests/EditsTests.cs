@@ -106,4 +106,39 @@ public class EditsTests
         Assert.Equal("REQ-002", DocumentEdits.NextId(["REQ-001", "REQ-003"], "REQ-"));
         Assert.Equal("G-1", DocumentEdits.NextId([], "G-", 1));
     }
+
+    [Fact]
+    public void DecidingAnOpenDecisionRecordsChoiceAndWhy()
+    {
+        var doc = Doc();
+        Assert.True(DocumentEdits.Decide(doc, "DEC-02", " Так ", "Бо так простіше. ", ""));
+        Clean(doc);
+        var d = doc.Decisions!.Single(x => x.Id == "DEC-02");
+        Assert.Equal("Так", d.Choice);
+        Assert.Equal("Бо так простіше.", d.Rationale);
+        Assert.Null(d.Consequences);
+    }
+
+    [Fact]
+    public void DecidedDecisionIsNotChangedAgain()
+    {
+        var doc = Doc();
+        DocumentEdits.Decide(doc, "DEC-02", "Так", null, null);
+        Assert.False(DocumentEdits.Decide(doc, "DEC-02", "Ні", null, null));
+        Assert.False(DocumentEdits.Decide(doc, "DEC-404", "Так", null, null));
+        Assert.Equal("Так", doc.Decisions!.Single(x => x.Id == "DEC-02").Choice);
+    }
+
+    [Fact]
+    public void DecidingOnACopyLeavesTheDocumentAndShowsWhoIsTouched()
+    {
+        var doc = Doc();
+        var copy = DocumentJson.Copy(doc);
+        DocumentEdits.Decide(copy, "DEC-02", "Так", null, null);
+        Assert.True(doc.Decisions!.Single(x => x.Id == "DEC-02").IsOpen);
+        var impact = Impact.Compare(doc, copy);
+        Assert.Contains(impact.Intent, c => c.Key == "dec:DEC-02");
+        Assert.Contains("US-08.2", impact.Tasks);
+        Assert.Contains(doc.Decisions!.Single(x => x.Id == "DEC-02").Owner!, impact.Approvers);
+    }
 }

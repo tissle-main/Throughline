@@ -88,7 +88,7 @@
                                         @if (g.Waiting.Count == 0) { <span class="mut">—</span> }
                                         @foreach (var d in g.Waiting)
                                         {
-                                            <button class="ov-chip @(IsTop(d) ? "bad" : "")" @onclick="@(() => OnSelect.InvokeAsync($"dec:{d}"))">@d</button>
+                                            <button class="ov-chip @(IsTop(d) ? "bad" : "")" @onclick="@(() => OnDecision.InvokeAsync(d))">@d</button>
                                         }
                                     </td>
                                 </tr>
@@ -133,7 +133,7 @@
                 @foreach (var b in o.Blockers.Take(5))
                 {
                     var d = Chain.Decisions[b.Decision];
-                    <button class="ov-block @(b == o.Blockers[0] ? "top" : "")" @onclick="@(() => OnSelect.InvokeAsync($"dec:{b.Decision}"))">
+                    <button class="ov-block @(b == o.Blockers[0] ? "top" : "")" @onclick="@(() => OnDecision.InvokeAsync(b.Decision))">
                         <span class="ov-id">@b.Decision</span>
                         <b>@d.Question</b>
                         <span class="mut">
@@ -157,6 +157,7 @@
                             <b>@w.Open.Count</b>
                         </div>
                     }
+                    <button class="ov-link ov-more" @onclick="@(() => OnDecision.InvokeAsync(o.Blockers.FirstOrDefault()?.Decision ?? ""))">Відкрити рішення →</button>
                 </section>
             }
 
@@ -182,6 +183,8 @@
     [Parameter] public ProjectState? State { get; set; }
     [Parameter] public TestCoverage? Tests { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
+    /// <summary>Opens a decision on the decisions screen ("" — the screen with its first decision).</summary>
+    [Parameter] public EventCallback<string> OnDecision { get; set; }
 
     private Overview o = default!;
 

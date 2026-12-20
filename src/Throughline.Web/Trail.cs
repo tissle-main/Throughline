@@ -6,14 +6,14 @@ namespace Throughline.Web;
 /// </summary>
 public sealed record View(string Tab = View.OverviewTab, string? Node = null)
 {
-    public const string OverviewTab = "overview", PlanTab = "plan", LinksTab = "links", EditorTab = "editor";
+    public const string OverviewTab = "overview", DecisionsTab = "decisions", PlanTab = "plan", LinksTab = "links", EditorTab = "editor";
 
     /// <summary>Screens for the people of the team; the rest are tools over the whole chain.</summary>
-    public static readonly string[] Screens = [OverviewTab], Tools = [PlanTab, LinksTab, EditorTab];
+    public static readonly string[] Screens = [OverviewTab, DecisionsTab], Tools = [PlanTab, LinksTab, EditorTab];
 
     public static readonly View None = new();
 
-    public static string TabName(string tab) => tab switch { PlanTab => "План", EditorTab => "Редактор", LinksTab => "Зв'язки", _ => "Огляд" };
+    public static string TabName(string tab) => tab switch { PlanTab => "План", EditorTab => "Редактор", LinksTab => "Зв'язки", DecisionsTab => "Рішення", _ => "Огляд" };
 
     public static (string Type, string Id) Split(string key) =>
         key.IndexOf(':') is var i and >= 0 ? (key[..i], key[(i + 1)..]) : (key, "");

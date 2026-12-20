@@ -46,6 +46,21 @@ public static class DocumentEdits
         foreach (var t in doc.Tasks ?? []) Replace(t.Decisions, from, to);
     }
 
+    /// <summary>
+    /// Records the choice of an open decision with why and what follows. A decision already taken is not
+    /// changed here: a new one replaces it (supersedes), so the history of the choice stays in the document.
+    /// </summary>
+    /// <returns>False if there is no such open decision or the choice is empty.</returns>
+    public static bool Decide(ThroughlineDocument doc, string id, string choice, string? rationale, string? consequences)
+    {
+        var d = doc.Decisions?.FirstOrDefault(x => x.Id == id);
+        if (d is null || !d.IsOpen || string.IsNullOrWhiteSpace(choice)) return false;
+        d.Choice = choice.Trim();
+        d.Rationale = string.IsNullOrWhiteSpace(rationale) ? null : rationale.Trim();
+        d.Consequences = string.IsNullOrWhiteSpace(consequences) ? null : consequences.Trim();
+        return true;
+    }
+
     public static void RenameDod(ThroughlineDocument doc, string from, string to)
     {
         foreach (var x in doc.DefinitionOfDone ?? []) if (x.Id == from) x.Id = to;
