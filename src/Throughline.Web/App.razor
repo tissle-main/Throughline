@@ -44,6 +44,12 @@
                     @if (source is not null)
                     {
                         <a role="menuitem" href="@RepositoryUrl(source)" target="_blank" rel="noopener" @onclick="() => menu = null">Відкрити на GitHub ↗</a>
+                        @if (GitHub.SignedIn)
+                        {
+                            <button role="menuitem" @onclick="LoadCiState" disabled="@ciLoading" title="Стан робіт і тести з останнього запуску CI цієї гілки">
+                                <b>Оновити стан з CI</b><span>@(ciNote ?? "ще не читали")</span>
+                            </button>
+                        }
                         <hr />
                     }
                     @if (GitHub.Configured)
@@ -247,6 +253,7 @@
             // A draft read from GitHub stays linked to its repository, so its changes can still be proposed.
             await RestoreLink();
             StateHasChanged();
+            await LoadCiState();
         }
         else await SaveLink();
         await ReturnFromGitHub();
@@ -279,6 +286,7 @@
         dialogMessage = failed;
         dialog = source is not null && pending.Count > 0 ? GitHubDialog.ProposeMode : GitHubDialog.OpenMode;
         StateHasChanged();
+        if (failed is null) await LoadCiState();
     }
 
     private async Task Opened((RepositoryDocument Document, bool CanPush) opened)
@@ -291,6 +299,38 @@
         (source, proposal, canPush) = (opened.Document, null, opened.CanPush);
         Show([.. opened.Document.Files.Select(f => new FileText(f.Path, f.Text))], $"{opened.Document.Repository} · {opened.Document.Branch}");
         await SaveLink();
+        await LoadCiState();
+    }
+
+    // What the last CI run of the branch said about the work (throughline state, throughline tests), for a document from GitHub.
+    private string? ciNote;
+    private bool ciLoading;
+
+    /// <summary>The state of the work and the tests from the last CI run of the branch the document was read from.</summary>
+    private async Task LoadCiState()
+    {
+        if (source is not { } from || ciLoading) return;
+        ciLoading = true;
+        ciNote = "читаю…";
+        StateHasChanged();
+        var (ci, error) = await GitHub.CiFiles(from.Repository, from.Branch);
+        ciLoading = false;
+        // Another document was opened meanwhile: this state is not its.
+        if (source is null || source.Repository != from.Repository || source.Branch != from.Branch) return;
+        if (ci is not null)
+        {
+            state = Read<ProjectState>(ci.Files.GetValueOrDefault(ProjectState.FileName));
+            tests = Read<TestCoverage>(ci.Files.GetValueOrDefault(TestCoverage.FileName));
+            ciNote = state is null && tests is null ? "у запуску CI немає стану"
+                : $"запуск {ci.Created.ToLocalTime():dd.MM HH:mm}, коміт {ci.Commit[..Math.Min(7, ci.Commit.Length)]}";
+        }
+        else if (error is null)
+        {
+            (state, tests) = (null, null);
+            ciNote = GitHub.SignedIn ? "CI цієї гілки ще не залишив стану" : null;
+        }
+        else ciNote = $"не вдалося: {error}";
+        StateHasChanged();
     }
 
     /// <summary>The changes went to GitHub: what is proposed now is the new base, further changes go to the same pull request.</summary>
@@ -306,6 +346,7 @@
     private async Task Unlink()
     {
         (source, proposal, canPush) = (null, null, true);
+        ciNote = null;
         pending = [];
         await SaveLink();
     }

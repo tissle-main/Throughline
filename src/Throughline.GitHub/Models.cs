@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Throughline.GitHub;
 
 public sealed record GitHubUser(string Login, string? Name);
@@ -27,3 +29,22 @@ public sealed class GitHubException(string message, int status = 0) : Exception(
 {
     public int Status { get; } = status;
 }
+
+/// <summary>
+/// What the last CI run of a branch left for the site (the artifact throughline-state): the state of the work and the tests
+/// of the criteria, as JSON text by file name (throughline.state.json, throughline.tests.json).
+/// </summary>
+/// <param name="Commit">The commit CI ran on.</param>
+/// <param name="Created">When the artifact was written.</param>
+public sealed record CiFiles(
+    [property: JsonPropertyName("commit")] string Commit,
+    [property: JsonPropertyName("created")] DateTimeOffset Created,
+    [property: JsonPropertyName("files")] IReadOnlyDictionary<string, string> Files);
+
+/// <summary>What the browser asks the state function (Throughline.Auth): the last CI files of a branch.</summary>
+public sealed record CiRequest(
+    [property: JsonPropertyName("repository")] string? Repository,
+    [property: JsonPropertyName("branch")] string? Branch);
+
+/// <summary>A refusal of the state function, in words for people.</summary>
+public sealed record CiError([property: JsonPropertyName("error")] string Error);
