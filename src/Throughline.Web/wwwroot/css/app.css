@@ -345,3 +345,34 @@ button.c:hover{outline:2px solid var(--act);outline-offset:1px}
 .dc-wait{border-top:1px solid var(--rule);padding-top:14px}
 .dc-wait .mut.small{margin-bottom:6px}
 .ov-more{margin-top:8px;font-size:14px;font-weight:600;color:var(--act);min-height:36px}
+
+/* Tasks (developer) */
+.tk-side{flex:1 1 320px;display:flex;flex-direction:column;gap:16px}
+.tk-group{padding:6px}
+.tk-group h3{font-size:13px!important;font-weight:600!important;color:var(--mut);margin:6px 8px 4px!important}
+.tk-group h3 .mut{font-weight:400}
+.tk-group p{margin:4px 8px 8px}
+.dc-tag.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--bg))}
+.tk-detail{flex:999 1 560px;padding:24px;display:flex;flex-direction:column;gap:18px}
+.tk-state{font-size:12px;font-weight:600;border-radius:4px;padding:1px 6px;background:var(--panel)}
+.tk-state.done{color:var(--ok)}.tk-state.doing{color:var(--act)}.tk-state.ready{color:var(--act)}.tk-state.held{color:var(--err)}
+.tk-warn{border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);background:color-mix(in srgb,var(--warn) 7%,var(--bg));border-radius:10px;padding:12px 16px;font-size:14px}
+.tk-warn b{color:var(--warn)}
+.tk-warn ul{margin:6px 0;padding-left:18px;line-height:1.6}
+.tk-h{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px}
+.tk-acs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tk-acs li{border:1px solid var(--rule);border-radius:8px;padding:10px 12px;font-size:15px;line-height:1.5}
+.tk-ac-top{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.tk-checks{font-size:12px;color:var(--mut);margin-top:6px}
+.tk-test{font-size:12px;font-weight:600;margin-left:auto}
+.tk-test.ok{color:var(--ok)}.tk-test.bad{color:var(--err)}.tk-test.none{color:var(--warn)}
+.tk-line{font-size:14px;line-height:1.5;margin-bottom:4px}
+.tk-steps{margin:0;padding-left:20px;font-size:15px;line-height:1.7}
+.tk-deps{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.tk-deps .small{margin-right:6px}
+.ov-chip.tk-dep.done{color:var(--ok)}.ov-chip.tk-dep.doing{color:var(--act)}
+.tk-rules summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:8px;min-height:28px}
+.tk-cmd{background:#1c1d20;color:#e9e8e4;border-radius:10px;padding:14px 16px;font-family:var(--mono);font-size:13px;line-height:1.8;overflow-x:auto}
+.tk-cmd .cm{color:#a9acb3}
+.stage:has(>.ov){background:var(--page)}
+.main{grid-template-rows:minmax(0,1fr);grid-row:3}
