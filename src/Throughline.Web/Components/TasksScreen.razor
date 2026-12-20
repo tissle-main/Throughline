@@ -1,0 +1,244 @@
+@* The developer's screen: what is in progress, what can start, and the whole context of one task. *@
+@inject IJSRuntime JS
+
+<div class="ov">
+    <div class="ov-head">
+        <div>
+            <h2>Задачі</h2>
+            <p class="mut">Одна задача — одна гілка — один PR. Гілка з назвою задачі означає «взято», тож двоє людей чи агентів не візьмуть одне.</p>
+        </div>
+    </div>
+
+    <div class="ov-cols">
+        <aside class="tk-side">
+            @Group("В роботі", board.InProgress, "Нічого не взято.", "doing")
+            @Group("Готові до старту", board.Ready, "Немає задач без перешкод.", "ready")
+            @Group("Чекають рішення", board.Held, null, "held")
+            @Group("Відкриються наступними", board.Next, null, "next")
+            <p class="mut small">Усього задач: @Chain.Tasks.Count, злито @Done.</p>
+        </aside>
+
+        @if (current is { } t)
+        {
+            var id = t.Id!;
+            var stories = Chain.StoriesOf(t);
+            var open = Chain.OpenDecisions(t.Decisions);
+            <section class="ov-panel tk-detail">
+                <div class="tk-head">
+                    <div>
+                        <p class="dc-meta">
+                            <span class="ov-id">@id</span>
+                            @foreach (var s in stories)
+                            {
+                                <span>історія <button class="ov-link ov-id" @onclick="@(() => OnSelect.InvokeAsync($"story:{s.Id}"))">@s.Id</button> «@s.Title»</span>
+                            }
+                            @if (Chain.Schedule is { } plan) { <span>крок @plan.StepOf(id) з @plan.Steps</span> }
+                            <span class="tk-state @StateClass(id)">@StateName(id)</span>
+                        </p>
+                        <h3 class="dc-title">@t.Title</h3>
+                    </div>
+                </div>
+
+                @if (open.Count > 0)
+                {
+                    <div class="tk-warn">
+                        <b>Залежить від нерозв'язаних рішень</b>
+                        <ul>
+                            @foreach (var d in open)
+                            {
+                                var dec = Chain.Decisions[d];
+                                <li><button class="ov-link ov-id" @onclick="@(() => OnDecision.InvokeAsync(d))">@d</button> @dec.Question@(dec.Owner is { } o ? $" — {o}" : "")</li>
+                            }
+                        </ul>
+                        <span class="mut small">Робіть те, що вже визначено, а залежне від рішень тримайте параметрами.</span>
+                    </div>
+                }
+
+                @if (t.Covers is { Count: > 0 } covers)
+                {
+                    <div>
+                        <h4 class="tk-h">Готово, коли виконано @(covers.Count == 1 ? "критерій" : "критерії")</h4>
+                        <ul class="tk-acs">
+                            @foreach (var key in covers)
+                            {
+                                <li>
+                                    <div class="tk-ac-top">
+                                        <button class="ov-link ov-id" @onclick="@(() => OnSelect.InvokeAsync($"ac:{key}"))">@key</button>
+                                        @Test(key)
+                                    </div>
+                                    @(Chain.Criteria.TryGetValue(key, out var c) ? c.Criterion.Text : "немає такого критерію")
+                                    @if (c.Criterion?.Checks is { Count: > 0 } checks)
+                                    {
+                                        <div class="tk-checks">
+                                            перевіряє
+                                            @foreach (var r in checks)
+                                            {
+                                                <button class="ov-chip plain" title="@(Chain.Requirements.GetValueOrDefault(r)?.Text)" @onclick="@(() => OnSelect.InvokeAsync($"req:{r}"))">@r</button>
+                                            }
+                                        </div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+                @if (t.DoneWhen is { } when)
+                {
+                    <div>
+                        <h4 class="tk-h">Готово, коли</h4>
+                        <p class="dc-desc">@when</p>
+                    </div>
+                }
+                @if (t.Requirements is { Count: > 0 } reqs)
+                {
+                    <div>
+                        <h4 class="tk-h">Обслуговує вимоги</h4>
+                        @foreach (var r in reqs)
+                        {
+                            <div class="tk-line"><button class="ov-link ov-id" @onclick="@(() => OnSelect.InvokeAsync($"req:{r}"))">@r</button> @(Chain.Requirements.GetValueOrDefault(r)?.Text)</div>
+                        }
+                    </div>
+                }
+                @if (t.Steps is { Count: > 0 } steps)
+                {
+                    <div>
+                        <h4 class="tk-h">Кроки</h4>
+                        <ol class="tk-steps">@foreach (var s in steps) { <li>@s</li> }</ol>
+                    </div>
+                }
+                @if (Chain.Schedule is { } sch && (sch.Before(id).Count > 0 || sch.Waiting(id).Count > 0))
+                {
+                    <div class="tk-deps">
+                        @if (sch.Before(id).Count > 0)
+                        {
+                            <div><span class="mut small">Після</span> @foreach (var x in sch.Before(id)) { <button class="ov-chip plain tk-dep @StateClass(x)" title="@($"{Chain.Tasks[x].Title} · {StateName(x)}")" @onclick="@(() => OnSelect.InvokeAsync($"task:{x}"))">@x</button> }</div>
+                        }
+                        @if (sch.Waiting(id).Count > 0)
+                        {
+                            <div><span class="mut small">На неї чекають</span> @foreach (var x in sch.Waiting(id)) { <button class="ov-chip plain" title="@Chain.Tasks[x].Title" @onclick="@(() => OnSelect.InvokeAsync($"task:{x}"))">@x</button> }</div>
+                        }
+                    </div>
+                }
+                @{ var dod = (t.Dod ?? []).Select(x => Chain.Dod.GetValueOrDefault(x)).Where(x => x is not null).ToList(); }
+                @if (Chain.Document.Conventions is { Count: > 0 } || dod.Count > 0 || Chain.Document.DefinitionOfDone is { Count: > 0 })
+                {
+                    <details class="tk-rules">
+                        <summary>Правила проєкту й Definition of Done</summary>
+                        @foreach (var x in Chain.Document.Conventions ?? []) { <div class="tk-line"><span class="ov-id">@x.Id</span> @x.Text</div> }
+                        @foreach (var x in Chain.Document.DefinitionOfDone ?? []) { <div class="tk-line"><span class="ov-id">@x.Id</span> @x.Text</div> }
+                    </details>
+                }
+
+                <div class="tk-cmd">
+                    <div class="cm">// взяти задачу: гілка з її назвою</div>
+                    <div>git switch -c @id</div>
+                    <div class="cm">// у повідомленні злиття чи коміту</div>
+                    <div>Closes: @id</div>
+                    @if (t.Covers is { Count: > 0 } cv)
+                    {
+                        <div class="cm">// тест критерію</div>
+                        <div>[Trait("AC", "@cv[0]")]</div>
+                    }
+                </div>
+                <div class="dc-actions">
+                    <button class="dc-go" @onclick="() => Copy(id)">@(copied == id ? "Скопійовано" : "Копіювати контекст для агента")</button>
+                    <span class="mut small">Те саме, що дає MCP-сервер Throughline (<code>task_context @id</code>): навіщо задача, критерії, рішення, правила.</span>
+                </div>
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Chain Chain { get; set; } = default!;
+    [Parameter] public ProjectState? State { get; set; }
+    [Parameter] public TestCoverage? Tests { get; set; }
+    /// <summary>The selected element's key; a task ("task:US-08.1") is shown here, anything else in the side panel.</summary>
+    [Parameter] public string? Selected { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+    [Parameter] public EventCallback<string> OnDecision { get; set; }
+
+    private TaskBoard board = default!;
+    private WorkTask? current;
+    private string? shown, copied;
+
+    private int Done => State?.DoneTasks.Count() ?? 0;
+
+    protected override void OnParametersSet()
+    {
+        board = TaskBoard.Compute(Chain, State);
+        // A story or criterion opened from here shows in the side panel; the task stays on screen.
+        var id = Selected is { } s && View.Split(s) is ("task", var x) ? x : shown;
+        current = id is not null && Chain.Tasks.TryGetValue(id, out var t) ? t
+            : board.InProgress.Concat(board.Ready).Concat(board.Held).Concat(board.Next).Select(k => Chain.Tasks[k]).FirstOrDefault()
+              ?? Chain.Tasks.Values.FirstOrDefault();
+        shown = current?.Id;
+    }
+
+    private string StateOf(string id) => State?.Tasks.GetValueOrDefault(id)?.State ?? TaskState.NotStarted;
+
+    private string StateClass(string id) => StateOf(id) switch
+    {
+        TaskState.Done => "done",
+        TaskState.InProgress => "doing",
+        _ when board.Ready.Contains(id) => "ready",
+        _ when board.Held.Contains(id) => "held",
+        _ => "wait",
+    };
+
+    private string StateName(string id) => StateClass(id) switch
+    {
+        "done" => "злито",
+        "doing" => "в роботі",
+        "ready" => "готова до старту",
+        "held" => "чекає рішення",
+        _ => "чекає задач",
+    };
+
+    private async Task Copy(string id)
+    {
+        if (AgentContext.ForTask(Chain, id, State, Tests) is not { } text) return;
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+        copied = id;
+    }
+
+    private RenderFragment Group(string title, IReadOnlyList<string> ids, string? empty, string kind) => __builder =>
+    {
+        if (ids.Count == 0 && empty is null) return;
+        <section class="ov-panel tk-group">
+            <h3>@title <span class="mut">@ids.Count</span></h3>
+            @if (ids.Count == 0)
+            {
+                <p class="mut small">@empty</p>
+            }
+            @foreach (var x in ids)
+            {
+                var task = Chain.Tasks[x];
+                var open = Chain.OpenDecisions(task.Decisions).Count;
+                <button class="dc-item @(x == current?.Id ? "sel" : "")" aria-current="@(x == current?.Id ? "true" : null)" @onclick="@(() => OnSelect.InvokeAsync($"task:{x}"))">
+                    <span class="dc-top">
+                        <span class="ov-id">@x</span>
+                        @if (kind == "ready" && open == 0) { <span class="dc-tag ok">без перешкод</span> }
+                        @if (open > 0) { <span class="dc-tag warn">@open @Svg.Plural(open, "рішення", "рішення", "рішень")</span> }
+                        @if (kind == "next" && Chain.Schedule is { } sch) { <span class="dc-held">після @string.Join(", ", sch.Before(x).Where(b => StateOf(b) == TaskState.InProgress))</span> }
+                    </span>
+                    <span class="dc-q">@task.Title</span>
+                </button>
+            }
+        </section>
+    };
+
+    private RenderFragment Test(string key) => __builder =>
+    {
+        if (Tests is null) return;
+        var list = Tests.Criteria.GetValueOrDefault(key) ?? [];
+        if (list.Count == 0)
+        {
+            <span class="tk-test none">немає тесту</span>
+            return;
+        }
+        var failed = list.Any(x => x.Outcome == TestOutcome.Failed);
+        var passed = list.All(x => x.Outcome == TestOutcome.Passed);
+        <span class="tk-test @(failed ? "bad" : passed ? "ok" : "")" title="@string.Join("\n", list.Select(x => x.Test))">@(failed ? "тест падає" : passed ? "тест пройшов" : "тест не запускався")</span>
+    };
+}

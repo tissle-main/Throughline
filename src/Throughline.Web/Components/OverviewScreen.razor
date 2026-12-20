@@ -113,7 +113,7 @@
                             <div class="ov-step">
                                 @foreach (var t in plan.At(s))
                                 {
-                                    <button class="c @Cell(t.Id!)" title="@($"{t.Id} · {t.Title}")" aria-label="@($"{t.Id}: {t.Title}, {CellName(t.Id!)}")" @onclick="@(() => OnSelect.InvokeAsync($"task:{t.Id}"))"></button>
+                                    <button class="c @Cell(t.Id!)" title="@($"{t.Id} · {t.Title}")" aria-label="@($"{t.Id}: {t.Title}, {CellName(t.Id!)}")" @onclick="@(() => OnTask.InvokeAsync(t.Id!))"></button>
                                 }
                                 <span class="n">@s</span>
                             </div>
@@ -169,7 +169,7 @@
                         @foreach (var x in st.Drift) { <li>@x</li> }
                         @foreach (var x in st.Suspect)
                         {
-                            <li><button class="ov-link" @onclick="@(() => OnSelect.InvokeAsync($"task:{x.Task}"))">@x.Task</button> зроблено до зміни <code>@View.Split(x.Key).Id</code> у <code>@Short(x.Commit)</code></li>
+                            <li><button class="ov-link" @onclick="@(() => OnTask.InvokeAsync(x.Task))">@x.Task</button> зроблено до зміни <code>@View.Split(x.Key).Id</code> у <code>@Short(x.Commit)</code></li>
                         }
                     </ul>
                 </section>
@@ -185,6 +185,8 @@
     [Parameter] public EventCallback<string> OnSelect { get; set; }
     /// <summary>Opens a decision on the decisions screen ("" — the screen with its first decision).</summary>
     [Parameter] public EventCallback<string> OnDecision { get; set; }
+    /// <summary>Opens a task on the tasks screen.</summary>
+    [Parameter] public EventCallback<string> OnTask { get; set; }
 
     private Overview o = default!;
 
