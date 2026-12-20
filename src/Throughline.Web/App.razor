@@ -90,6 +90,10 @@
             {
                 <TasksScreen Chain="chain" State="state" Tests="tests" Selected="@node" OnSelect="SelectKey" OnDecision="OpenDecision" />
             }
+            else if (chain is not null && tab == View.ChecksTab)
+            {
+                <ChecksScreen Chain="chain" State="state" Tests="tests" OnSelect="SelectKey" OnDecision="OpenDecision" OnTask="OpenTask" />
+            }
             else if (chain is not null && tab == View.PlanTab)
             {
                 <PlanGraph Chain="chain" State="state" Focus="@node" OnFocus="SelectKey" />
@@ -389,7 +393,7 @@
             .GroupBy(p => Uri.UnescapeDataString(p[0]))
             .ToDictionary(g => g.Key, g => g.Last() is var p && p.Length > 1 ? Uri.UnescapeDataString(p[1]) : "");
         string? Get(string key) => query.GetValueOrDefault(key) is { Length: > 0 } v ? v : null;
-        var tab = Get("tab") is View.DecisionsTab or View.TasksTab or View.PlanTab or View.LinksTab or View.EditorTab ? Get("tab")! : View.OverviewTab;
+        var tab = Get("tab") is View.DecisionsTab or View.TasksTab or View.ChecksTab or View.PlanTab or View.LinksTab or View.EditorTab ? Get("tab")! : View.OverviewTab;
         return new View(tab, Get("node"));
     }
 

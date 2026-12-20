@@ -1,0 +1,167 @@
+@* The QA screen: every criterion with its tests and how far the work on it is; what needs attention first. *@
+
+<div class="ov">
+    <div class="ov-head">
+        <div>
+            <h2>Перевірка</h2>
+            <p class="mut">Тест прив'язано до критерію позначкою <code>[Trait("AC", "US-08/AC-2")]</code>; результати — з .trx останнього прогону CI.</p>
+        </div>
+        @if (Tests is null)
+        {
+            <p class="ov-note">Даних про тести немає: відкрийте теку разом із <code>@TestCoverage.FileName</code> (CI кладе його в артефакт).</p>
+        }
+    </div>
+
+    <section class="ov-cards" aria-label="Підсумок">
+        <div class="ov-card">
+            <div class="ov-k">Тести пройшли</div>
+            <div class="ov-v">@N(Count(CheckStatus.Passed)) <small>/ @list.Items.Count</small></div>
+            <div class="ov-s">критеріїв, де всі тести зелені</div>
+        </div>
+        <div class="ov-card">
+            <div class="ov-k">Падають</div>
+            <div class="ov-v @(Count(CheckStatus.Failed) > 0 ? "bad" : "")">@N(Count(CheckStatus.Failed))</div>
+            <div class="ov-s">@(Tests is null ? "немає результатів" : $"{Tests.Failed.Count()} {Svg.Plural(Tests.Failed.Count(), "тест", "тести", "тестів")}")</div>
+        </div>
+        <div class="ov-card">
+            <div class="ov-k">Злито без доказу</div>
+            <div class="ov-v @(MergedUnproven > 0 ? "warn" : "")">@N(MergedUnproven)</div>
+            <div class="ov-s">роботу злито, а тести не пройшли чи їх немає</div>
+        </div>
+        <div class="ov-card">
+            <div class="ov-k">Без тестів</div>
+            <div class="ov-v">@N(Count(CheckStatus.Untested))</div>
+            <div class="ov-s">@list.Unknown.Count @Svg.Plural(list.Unknown.Count, "позначка", "позначки", "позначок") на неіснуючі критерії</div>
+        </div>
+    </section>
+
+    <section class="ov-panel">
+        <div class="ov-row">
+            <h3>Критерії</h3>
+            <div role="group" aria-label="Які критерії показати" class="dc-pills">
+                @foreach (var (key, name) in new[] { ("attention", $"Потребують уваги · {list.Items.Count(i => i.NeedsAttention)}"), ("progress", $"У роботі · {list.Items.Count(i => i.Work == WorkStage.InProgress)}"), ("all", $"Усі · {list.Items.Count}") })
+                {
+                    <button aria-pressed="@(show == key ? "true" : "false")" @onclick="() => show = key">@name</button>
+                }
+            </div>
+        </div>
+        @if (Shown.Count == 0)
+        {
+            <p class="mut">@(show == "attention" && Tests is null ? "Без даних про тести не видно, що потребує уваги: дивіться «Усі» чи «У роботі»." : show == "attention" ? "Нічого не потребує уваги: жодного тесту, що падає, і жодної злитої роботи без зелених тестів." : "Немає критеріїв за цим фільтром.")</p>
+        }
+        else
+        {
+            <div class="ov-scroll">
+                <table class="ov-t qa-t">
+                    <thead><tr>
+                        <th scope="col" style="width:13%">Критерій</th>
+                        <th scope="col" style="width:43%">Що має бути</th>
+                        <th scope="col" style="width:28%">Тести</th>
+                        <th scope="col" style="width:16%">Робота</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var i in Shown)
+                        {
+                            var (story, criterion) = Chain.Criteria[i.Criterion];
+                            <tr class="@(i.NeedsAttention ? "attn" : "")">
+                                <th scope="row">
+                                    <button class="ov-link ov-id" @onclick="@(() => OnSelect.InvokeAsync($"ac:{i.Criterion}"))">@i.Criterion</button>
+                                    @if (i.Deferred) { <span class="ov-tag">пізніше</span> }
+                                </th>
+                                <td>
+                                    @criterion.Text
+                                    <div class="qa-story">@story.Title@foreach (var d in i.Decisions) { <span> · чекає </span><button class="ov-link ov-id qa-dec" @onclick="@(() => OnDecision.InvokeAsync(d))">@d</button> }</div>
+                                </td>
+                                <td>
+                                    <span class="qa-st @i.Status">@StatusName(i.Status)</span>
+                                    @foreach (var t in i.Tests)
+                                    {
+                                        <div class="qa-test" title="@($"{t.File}:{t.Line}")"><span class="qa-dot @(t.Outcome ?? "none")" aria-hidden="true"></span>@Short(t.Test)</div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="tk-state @WorkClass(i.Work)">@WorkName(i)</span>
+                                    <div>
+                                        @foreach (var t in i.Tasks)
+                                        {
+                                            <button class="ov-chip plain" title="@Chain.Tasks[t].Title" @onclick="@(() => OnTask.InvokeAsync(t))">@t</button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    @if (list.Unknown.Count > 0)
+    {
+        <section class="ov-panel qa-unknown">
+            <h3>Позначки на критерії, яких немає</h3>
+            <p class="mut small">Критерій перейменували чи видалили, або в позначці помилка. Такий тест нічого не доводить.</p>
+            <ul class="ov-list">
+                @foreach (var m in list.Unknown)
+                {
+                    <li><code>@m.Criterion</code> — @Short(m.Test) <span class="mut">(@m.File:@m.Line)</span></li>
+                }
+            </ul>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Chain Chain { get; set; } = default!;
+    [Parameter] public ProjectState? State { get; set; }
+    [Parameter] public TestCoverage? Tests { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+    [Parameter] public EventCallback<string> OnDecision { get; set; }
+    [Parameter] public EventCallback<string> OnTask { get; set; }
+
+    private Checklist list = default!;
+    private string show = "attention";
+    private bool? hadTests;
+
+    protected override void OnParametersSet()
+    {
+        list = Checklist.Compute(Chain, State, Tests);
+        // Without test results nothing can need attention: start from the whole list.
+        if (hadTests != Tests is not null) show = Tests is null ? "all" : "attention";
+        hadTests = Tests is not null;
+    }
+
+    /// <summary>A count that means nothing without test results is a dash.</summary>
+    private string N(int n) => Tests is null ? "—" : n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private int Count(string status) => list.Items.Count(i => i.Status == status);
+    private int MergedUnproven => list.Items.Count(i => i.Work == WorkStage.Done && i.Status is not null && i.Status != CheckStatus.Passed);
+
+    private List<CheckItem> Shown => show switch
+    {
+        "attention" => [.. list.Items.Where(i => i.NeedsAttention)],
+        "progress" => [.. list.Items.Where(i => i.Work == WorkStage.InProgress)],
+        _ => [.. list.Items],
+    };
+
+    /// <summary>"Ns.Class.Method" → "Class.Method".</summary>
+    private static string Short(string test) => test.Split('.') is { Length: >= 2 } p ? $"{p[^2]}.{p[^1]}" : test;
+
+    private static string StatusName(string? status) => status switch
+    {
+        CheckStatus.Passed => "пройшли",
+        CheckStatus.Failed => "падає",
+        CheckStatus.NotRun => "не запускались",
+        CheckStatus.Untested => "немає тесту",
+        _ => "—",
+    };
+
+    private static string WorkClass(string work) => work switch { WorkStage.Done => "done", WorkStage.InProgress => "doing", _ => "" };
+
+    private static string WorkName(CheckItem i) => i.Work switch
+    {
+        WorkStage.Done => "злито",
+        WorkStage.InProgress => "в роботі",
+        _ => i.Tasks.Count == 0 ? "немає задачі" : "не почато",
+    };
+}
