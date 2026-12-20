@@ -6,5 +6,8 @@
     "GitHubClientId": "Iv23li...",
     "GitHubClientSecret": "секрет із налаштувань GitHub App",
     "AllowedOrigins": "http://localhost:5199"
+  },
+  "Host": {
+    "CORS": "http://localhost:5199"
   }
 }
