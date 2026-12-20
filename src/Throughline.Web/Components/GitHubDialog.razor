@@ -1,0 +1,220 @@
+@* GitHub: open a document from a repository, or propose the changes made here as a pull request (or add them to the one proposed). *@
+@inject GitHubSession GitHub
+
+<div class="gh-back" @onclick="Close">
+    <section class="gh" role="dialog" aria-modal="true" aria-labelledby="gh-title" @onclick:stopPropagation="true">
+        <div class="gh-top">
+            <h2 id="gh-title">@(Mode == ProposeMode ? (Proposal is null ? "Запропонувати зміни" : $"Додати зміни до PR #{Proposal.Number}") : "Відкрити з GitHub")</h2>
+            @if (GitHub.User is { } me)
+            {
+                <span class="mut small">@me.Login · <button class="ov-link gh-out" @onclick="SignOut">вийти</button></span>
+            }
+            <button class="close" @onclick="Close" aria-label="Закрити">×</button>
+        </div>
+
+        @if (error is not null)
+        {
+            <p class="gh-error" role="alert">@error</p>
+        }
+
+        @if (!GitHub.SignedIn)
+        {
+            <p>Документ читається з репозиторію, а зміни повертаються туди ж — гілкою й pull request від вашого імені. Сайт бачить лише репозиторії, де встановлено застосунок Throughline.</p>
+            <button class="btn" @onclick="GitHub.SignIn">Увійти через GitHub</button>
+        }
+        else if (Mode == ProposeMode && Source is not null)
+        {
+            <p class="mut small">@Source.Repository · @(Proposal is null ? $"у гілку {Source.Branch}" : $"гілка {Proposal.Branch}") · тека @(Source.Folder.Length == 0 ? "у корені" : Source.Folder)</p>
+            @if (done is not null)
+            {
+                <p class="gh-ok">@(createdNow ? "PR відкрито" : "Зміни додано"): <a href="@done.Url" target="_blank" rel="noopener">PR #@done.Number</a>. Власники зачеплених історій побачать його в GitHub, а CI додасть аналіз впливу.</p>
+                <button class="btn" @onclick="Close">Готово</button>
+            }
+            else
+            {
+                @if (!CanPush)
+                {
+                    <p class="gh-error">Ви не маєте права писати в цей репозиторій: GitHub не дасть створити гілку. Попросіть доступ у власника.</p>
+                }
+                @if (Changes.Count == 0)
+                {
+                    <p>Змін немає: документ такий самий, як у гілці.</p>
+                }
+                else
+                {
+                    <h3 class="gh-h">Файли (@Changes.Count)</h3>
+                    <ul class="gh-files">
+                        @foreach (var c in Changes)
+                        {
+                            <li><span class="gh-kind @Kind(c)">@KindName(c)</span><code>@c.Path</code></li>
+                        }
+                    </ul>
+                    <p class="mut small">Коментарі у змінених файлах не зберігаються: редактор пише їх наново.</p>
+                    <label class="gh-field">
+                        <span>@(Proposal is null ? "Назва PR" : "Що змінено")</span>
+                        <input @bind="title" @bind:event="oninput" maxlength="200" />
+                    </label>
+                    @if (Proposal is null)
+                    {
+                        <label class="gh-field">
+                            <span>Опис <span class="mut">(навіщо ця зміна)</span></span>
+                            <textarea rows="4" @bind="body" @bind:event="oninput"></textarea>
+                        </label>
+                    }
+                    <div class="gh-actions">
+                        <button class="btn" disabled="@(busy || title.Trim().Length == 0 || !CanPush)" @onclick="Propose">@(busy ? "Надсилаю…" : Proposal is null ? "Створити PR" : "Додати до PR")</button>
+                        @if (Proposal is not null)
+                        {
+                            <a class="mut small" href="@Proposal.Url" target="_blank" rel="noopener">PR #@Proposal.Number</a>
+                        }
+                    </div>
+                }
+            }
+        }
+        else
+        {
+            @if (repos is null)
+            {
+                <p class="mut">Завантажую репозиторії…</p>
+            }
+            else if (repos.Count == 0)
+            {
+                <p>Застосунок Throughline ще не встановлено на жоден ваш репозиторій.</p>
+                @if (GitHub.InstallUrl is { } install) { <a class="btn" href="@install" target="_blank" rel="noopener">Встановити на репозиторій</a> }
+            }
+            else
+            {
+                <label class="gh-field">
+                    <span>Репозиторій</span>
+                    <select value="@repo" @onchange="Pick">
+                        @foreach (var r in repos) { <option value="@r.FullName">@r.FullName@(r.CanPush ? "" : " (лише читання)")</option> }
+                    </select>
+                </label>
+                <div class="gh-row">
+                    <label class="gh-field">
+                        <span>Гілка</span>
+                        <input @bind="branch" />
+                    </label>
+                    <label class="gh-field">
+                        <span>Тека документа <span class="mut">(порожньо — знайти)</span></span>
+                        <input @bind="folder" placeholder=".throughline" />
+                    </label>
+                </div>
+                <div class="gh-actions">
+                    <button class="btn" disabled="@(busy || repo is null)" @onclick="Load">@(busy ? "Читаю…" : "Відкрити")</button>
+                    @if (GitHub.InstallUrl is { } install) { <a class="mut small" href="@install" target="_blank" rel="noopener">Встановити застосунок на інший репозиторій</a> }
+                </div>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    public const string OpenMode = "open", ProposeMode = "propose";
+
+    [Parameter] public string Mode { get; set; } = OpenMode;
+
+    /// <summary>The document as read from GitHub (propose mode).</summary>
+    [Parameter] public RepositoryDocument? Source { get; set; }
+
+    /// <summary>The pull request already proposed from this document, if any: changes are added to it.</summary>
+    [Parameter] public Proposal? Proposal { get; set; }
+
+    [Parameter] public bool CanPush { get; set; } = true;
+
+    /// <summary>What changed since the document was read (propose mode).</summary>
+    [Parameter] public IReadOnlyList<FileChange> Changes { get; set; } = [];
+
+    /// <summary>A message to show first, e.g. a failed sign-in.</summary>
+    [Parameter] public string? Message { get; set; }
+
+    [Parameter] public EventCallback<(RepositoryDocument Document, bool CanPush)> OnOpened { get; set; }
+    [Parameter] public EventCallback<Proposal> OnProposed { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private List<GitHubRepository>? repos;
+    private string? repo, branch, folder, error;
+    private string title = "", body = "";
+    private bool busy, createdNow;
+    private Proposal? done;
+
+    protected override async Task OnInitializedAsync()
+    {
+        error = Message;
+        title = Proposal is null ? "Зміни в документі" : "";
+        await GitHub.Restore();
+        if (!GitHub.SignedIn) return;
+        await Try(async () =>
+        {
+            await GitHub.Me();
+            if (Mode == OpenMode)
+            {
+                repos = await (await GitHub.Api()).Repositories();
+                if (repos.FirstOrDefault() is { } first) Choose(first);
+            }
+        });
+    }
+
+    private void Pick(ChangeEventArgs e)
+    {
+        if (repos?.FirstOrDefault(r => r.FullName == e.Value?.ToString()) is { } r) Choose(r);
+    }
+
+    private void Choose(GitHubRepository r)
+    {
+        repo = r.FullName;
+        branch = r.DefaultBranch;
+    }
+
+    private Task Load() => Try(async () =>
+    {
+        var picked = repos!.First(r => r.FullName == repo);
+        var doc = await (await GitHub.Api()).Load(picked.FullName, string.IsNullOrWhiteSpace(branch) ? picked.DefaultBranch : branch.Trim(),
+            string.IsNullOrWhiteSpace(folder) ? null : folder.Trim());
+        if (doc is null) { error = "У цій гілці немає документа: не знайдено project.thrln."; return; }
+        await OnOpened.InvokeAsync((doc, picked.CanPush));
+    });
+
+    private Task Propose() => Try(async () =>
+    {
+        var api = await GitHub.Api();
+        if (Proposal is null)
+        {
+            var name = $"throughline/{DateTime.UtcNow:yyyyMMdd-HHmmss}";
+            var text = (body.Trim().Length > 0 ? body.Trim() + "\n\n" : "") + "Зміни зроблено в редакторі Throughline: "
+                + string.Join(", ", Changes.Select(c => $"`{c.Path}`" + (c.Text is null ? " (видалено)" : ""))) + ".";
+            done = await api.Propose(Source!, Changes, name, title.Trim(), text);
+            createdNow = true;
+        }
+        else
+        {
+            done = await api.Push(Source!, Proposal, Changes, title.Trim());
+        }
+        await OnProposed.InvokeAsync(done);
+    });
+
+    private async Task Try(Func<Task> work)
+    {
+        busy = true;
+        error = null;
+        try { await work(); }
+        catch (GitHubException e)
+        {
+            error = e.Message;
+            if (e.Status == 401) await GitHub.SignOut();
+        }
+        catch (HttpRequestException) { error = "GitHub недоступний: перевірте з'єднання."; }
+        finally { busy = false; }
+    }
+
+    private async Task SignOut()
+    {
+        await GitHub.SignOut();
+        repos = null;
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private string Kind(FileChange c) => c.Text is null ? "del" : Source?.Files.Any(f => f.Path == c.Path) == true ? "mod" : "add";
+    private string KindName(FileChange c) => Kind(c) switch { "del" => "видалено", "add" => "новий", _ => "змінено" };
+}

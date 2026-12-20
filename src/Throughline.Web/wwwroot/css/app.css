@@ -414,3 +414,28 @@ button.c:hover{outline:2px solid var(--act);outline-offset:1px}
 .cl-stage.done{color:var(--ok);font-weight:600}.cl-stage.in-progress{color:var(--act)}.cl-stage.waiting{color:var(--warn)}
 .cl-agreed{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:0;border-left:3px solid var(--ok);padding:6px 0 6px 12px;margin-bottom:12px;cursor:pointer}
 .cl-agreed:hover b{color:var(--act)}
+/* GitHub: open a document from a repository, propose the changes as a pull request */
+.gh-back{position:fixed;inset:0;z-index:50;background:color-mix(in srgb,var(--ink) 35%,transparent);display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px;overflow:auto}
+.gh{width:min(560px,100%);background:var(--bg);color:var(--ink);border-radius:12px;padding:20px 22px 22px;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:12px;font-size:14px}
+.gh p{margin:0}
+.gh-top{display:flex;align-items:center;gap:12px}
+.gh-top h2{font-size:18px;font-weight:600;margin:0;margin-right:auto}
+.gh-top .close{margin-left:0}
+.gh-out{font-size:13px;color:var(--act)}
+.gh-error{color:var(--err);background:color-mix(in srgb,var(--err) 7%,var(--bg));border:1px solid color-mix(in srgb,var(--err) 25%,transparent);border-radius:8px;padding:8px 12px}
+.gh-ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,var(--bg));border:1px solid color-mix(in srgb,var(--ok) 25%,transparent);border-radius:8px;padding:8px 12px}
+.gh-ok a{font-weight:600}
+.gh-h{font-size:13px;font-weight:600;color:var(--mut);margin:4px 0 0}
+.gh-files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
+.gh-files li{display:flex;align-items:center;gap:8px}
+.gh-files code{font-family:var(--mono);font-size:12px}
+.gh-kind{font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;min-width:64px;text-align:center}
+.gh-kind.mod{color:var(--act);background:color-mix(in srgb,var(--act) 10%,var(--bg))}
+.gh-kind.add{color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--bg))}
+.gh-kind.del{color:var(--err);background:color-mix(in srgb,var(--err) 10%,var(--bg))}
+.gh-field{display:flex;flex-direction:column;gap:4px;flex:1}
+.gh-field>span{font-size:13px;font-weight:500}
+.gh-field input,.gh-field select,.gh-field textarea{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.gh-row{display:flex;flex-wrap:wrap;gap:12px}
+.gh-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:4px}
+.gh-actions .btn[disabled]{opacity:.5;cursor:default}

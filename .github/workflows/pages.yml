@@ -34,6 +34,16 @@ jobs:
           sed -i 's|<base href="/" />|<base href="/${{ github.event.repository.name }}/" />|' out/wwwroot/index.html
           cp out/wwwroot/index.html out/wwwroot/404.html
           touch out/wwwroot/.nojekyll
+      - name: GitHub App for signing in (repository variables; without them the GitHub buttons stay hidden)
+        env:
+          CLIENT_ID: ${{ vars.THROUGHLINE_GITHUB_CLIENT_ID }}
+          AUTH_URL: ${{ vars.THROUGHLINE_AUTH_URL }}
+          APP_SLUG: ${{ vars.THROUGHLINE_GITHUB_APP }}
+        run: |
+          jq --arg id "$CLIENT_ID" --arg url "$AUTH_URL" --arg slug "$APP_SLUG" \
+            '.GitHub.ClientId = $id | .GitHub.AuthUrl = $url | .GitHub.AppSlug = $slug' out/wwwroot/appsettings.json > settings.json
+          mv settings.json out/wwwroot/appsettings.json
+          rm -f out/wwwroot/appsettings.json.br out/wwwroot/appsettings.json.gz
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out/wwwroot

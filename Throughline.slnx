@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Throughline.Auth/Throughline.Auth.csproj" />
     <Project Path="src/Throughline.Cli/Throughline.Cli.csproj" />
     <Project Path="src/Throughline.Core/Throughline.Core.csproj" />
     <Project Path="src/Throughline.Git/Throughline.Git.csproj" />
+    <Project Path="src/Throughline.GitHub/Throughline.GitHub.csproj" />
     <Project Path="src/Throughline.Mcp/Throughline.Mcp.csproj" />
     <Project Path="src/Throughline.Web/Throughline.Web.csproj" />
     <Project Path="src/Throughline.Yaml/Throughline.Yaml.csproj" />
