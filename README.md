@@ -101,7 +101,7 @@ CI на кожен PR перевіряє документ і веде в PR од
    - Repository permissions: **Contents — Read and write**, **Pull requests — Read and write** (Metadata — Read-only додасться сам); інших прав не треба;
    - після створення запишіть **Client ID**, натисніть **Generate a new client secret** і збережіть секрет.
 2. **Встановіть застосунок** (Install App) на репозиторії, де лежить документ (`.throughline/`). Сайт бачить лише їх.
-3. **Функція в Azure.** Створіть Function App: Flex Consumption, .NET 10 isolated, Linux. У Settings → Environment variables додайте `GitHubClientId`, `GitHubClientSecret` і `AllowedOrigins` — адреса сайту без шляху, напр. `https://<власник>.github.io` (кілька — через кому). CORS у порталі не вмикайте: функція відповідає на нього сама й лише цим адресам. Публікація — без паролів (OIDC):
+3. **Функція в Azure.** Створіть Function App: Flex Consumption, .NET 10 isolated, Linux. У Settings → Environment variables додайте `GitHubClientId`, `GitHubClientSecret` і `AllowedOrigins` — адреса сайту без шляху, напр. `https://<власник>.github.io` (кілька — через кому). У API → CORS додайте ту саму адресу сайту: дозвіл для браузера дає хост Azure Functions, а функція ще й сама відмовляє адресам не з `AllowedOrigins`. Публікація — без паролів (OIDC):
    - Managed Identities → Create: user-assigned identity у тій самій групі ресурсів;
    - в ідентичності Settings → Federated credentials → Add credential: сценарій «GitHub Actions deploying Azure resources», організація й репозиторій Throughline, Entity — Branch, `main`;
    - у Function App Access control (IAM) → Add role assignment: роль **Website Contributor**, Members — Managed identity, ця ідентичність;
