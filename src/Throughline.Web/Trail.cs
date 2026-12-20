@@ -1,16 +1,19 @@
 namespace Throughline.Web;
 
 /// <summary>
-/// What the page shows: a tab and the selected element, by key: "story:US-08", "task:T-12", "req:REQ-016",
+/// What the page shows: a tab (in the URL as ?tab=, the overview when absent) and the selected element, by key: "story:US-08", "task:T-12", "req:REQ-016",
 /// "ac:US-08/AC-2", "goal:G-1", "role:user", "dec:DEC-02", "dod:DOD-1", "term:Активне бронювання" or "vision".
 /// </summary>
-public sealed record View(string Tab = View.LinksTab, string? Node = null)
+public sealed record View(string Tab = View.OverviewTab, string? Node = null)
 {
-    public const string PlanTab = "plan", LinksTab = "links", EditorTab = "editor";
+    public const string OverviewTab = "overview", PlanTab = "plan", LinksTab = "links", EditorTab = "editor";
+
+    /// <summary>Screens for the people of the team; the rest are tools over the whole chain.</summary>
+    public static readonly string[] Screens = [OverviewTab], Tools = [PlanTab, LinksTab, EditorTab];
 
     public static readonly View None = new();
 
-    public static string TabName(string tab) => tab switch { PlanTab => "План", EditorTab => "Редактор", _ => "Зв'язки" };
+    public static string TabName(string tab) => tab switch { PlanTab => "План", EditorTab => "Редактор", LinksTab => "Зв'язки", _ => "Огляд" };
 
     public static (string Type, string Id) Split(string key) =>
         key.IndexOf(':') is var i and >= 0 ? (key[..i], key[(i + 1)..]) : (key, "");

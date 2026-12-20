@@ -1,0 +1,218 @@
+@* The PM screen: how far the work is, what holds it back and who has to decide. *@
+
+<div class="ov">
+    <div class="ov-head">
+        <div>
+            <h2>Огляд проєкту</h2>
+            <p class="mut">Стан рахується з git: гілка з назвою задачі — «в роботі», злиття з <code>Closes:</code> — «зроблено».</p>
+        </div>
+        @if (State is null)
+        {
+            <p class="ov-note">Стану з git немає: відкрийте теку разом із <code>@ProjectState.FileName</code> (CI кладе його в артефакт).</p>
+        }
+    </div>
+
+    <section class="ov-cards" aria-label="Підсумок">
+        <div class="ov-card">
+            <div class="ov-k">Задачі злито</div>
+            <div class="ov-v">@o.Done <small>/ @o.Tasks</small></div>
+            <div class="ov-bar" aria-hidden="true">
+                <span class="done" style="width:@Pct(o.Done, o.Tasks)"></span><span class="doing" style="width:@Pct(o.InProgress, o.Tasks)"></span>
+            </div>
+            <div class="ov-s">@o.InProgress в роботі · @o.Ready.Count @Svg.Plural(o.Ready.Count, "готова", "готові", "готових") до старту</div>
+        </div>
+        <div class="ov-card">
+            <div class="ov-k">Відкриті рішення</div>
+            <div class="ov-v">@OpenCount <small>/ @Chain.Decisions.Count</small></div>
+            <div class="ov-s @(o.Blockers.Count > 0 ? "bad" : "")">
+                @if (o.Blockers.Count > 0) { @($"найбільше тримає {o.Blockers[0].Decision}: {o.Blockers[0].Held} {Svg.Plural(o.Blockers[0].Held, "задачу", "задачі", "задач")}") }
+                else { @("жодне не тримає задач") }
+            </div>
+        </div>
+        <div class="ov-card">
+            <div class="ov-k">Критерії з тестами</div>
+            @if (Tests is null)
+            {
+                <div class="ov-v">—</div>
+                <div class="ov-s">немає <code>@TestCoverage.FileName</code></div>
+            }
+            else
+            {
+                <div class="ov-v">@Verified <small>/ @Chain.Criteria.Count</small></div>
+                <div class="ov-s @(Failed > 0 ? "bad" : "")">@(Failed > 0 ? $"{Failed} {Svg.Plural(Failed, "тест падає", "тести падають", "тестів падають")}" : $"{Tests.Untested.Count} без тестів")</div>
+            }
+        </div>
+        <div class="ov-card">
+            <div class="ov-k">Розходження з планом</div>
+            @if (State is null)
+            {
+                <div class="ov-v">—</div>
+                <div class="ov-s">потрібен стан з git</div>
+            }
+            else
+            {
+                <div class="ov-v">@State.Drift.Count</div>
+                <div class="ov-s">@State.Suspect.Count @Svg.Plural(State.Suspect.Count, "підозрілий зв'язок", "підозрілі зв'язки", "підозрілих зв'язків")</div>
+            }
+        </div>
+    </section>
+
+    <div class="ov-cols">
+        <div class="ov-main">
+            <section class="ov-panel">
+                <h3>Прогрес за цілями</h3>
+                <div class="ov-scroll">
+                    <table class="ov-t">
+                        <thead><tr><th scope="col" style="width:50%">Ціль</th><th scope="col" style="width:16%">Задачі</th><th scope="col" style="width:34%">Чекає рішень</th></tr></thead>
+                        <tbody>
+                            @foreach (var g in o.Goals)
+                            {
+                                var goal = g.Goal is null ? null : Chain.Goals.GetValueOrDefault(g.Goal);
+                                <tr>
+                                    <th scope="row">
+                                        @if (goal is null)
+                                        {
+                                            <span class="mut">Без історії: каркас та інфраструктура</span>
+                                        }
+                                        else
+                                        {
+                                            <button class="ov-link" @onclick="@(() => OnSelect.InvokeAsync($"goal:{g.Goal}"))"><span class="ov-id">@g.Goal</span> @goal.Text</button>
+                                            @if (goal.Priority is { } p && p != Priority.Must) { <span class="ov-tag">@Texts.PriorityName(p)</span> }
+                                        }
+                                    </th>
+                                    <td class="@(g.Tasks > 0 && g.Done == g.Tasks ? "ok" : "")">
+                                        @g.Done / @g.Tasks
+                                        @if (g.InProgress > 0) { <span class="ov-doing">· @g.InProgress в роботі</span> }
+                                    </td>
+                                    <td>
+                                        @if (g.Waiting.Count == 0) { <span class="mut">—</span> }
+                                        @foreach (var d in g.Waiting)
+                                        {
+                                            <button class="ov-chip @(IsTop(d) ? "bad" : "")" @onclick="@(() => OnSelect.InvokeAsync($"dec:{d}"))">@d</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            @if (Chain.Schedule is { Steps: > 0 } plan)
+            {
+                <section class="ov-panel">
+                    <div class="ov-row">
+                        <h3>Кроки плану</h3>
+                        <div class="ov-legend">
+                            <span><i class="c done"></i>злито</span><span><i class="c doing"></i>в роботі</span><span><i class="c ready"></i>готова</span><span><i class="c held"></i>чекає рішення</span><span><i class="c wait"></i>чекає задач</span>
+                        </div>
+                    </div>
+                    <div class="ov-steps" style="grid-template-columns:repeat(@plan.Steps,minmax(28px,1fr))">
+                        @for (var s = 1; s <= plan.Steps; s++)
+                        {
+                            <div class="ov-step">
+                                @foreach (var t in plan.At(s))
+                                {
+                                    <button class="c @Cell(t.Id!)" title="@($"{t.Id} · {t.Title}")" aria-label="@($"{t.Id}: {t.Title}, {CellName(t.Id!)}")" @onclick="@(() => OnSelect.InvokeAsync($"task:{t.Id}"))"></button>
+                                }
+                                <span class="n">@s</span>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+
+        <aside class="ov-side">
+            <section class="ov-panel">
+                <h3>Що блокує роботу</h3>
+                @if (o.Blockers.Count == 0)
+                {
+                    <p class="mut">Жодне відкрите рішення не тримає задач.</p>
+                }
+                @foreach (var b in o.Blockers.Take(5))
+                {
+                    var d = Chain.Decisions[b.Decision];
+                    <button class="ov-block @(b == o.Blockers[0] ? "top" : "")" @onclick="@(() => OnSelect.InvokeAsync($"dec:{b.Decision}"))">
+                        <span class="ov-id">@b.Decision</span>
+                        <b>@d.Question</b>
+                        <span class="mut">
+                            @(d.Owner ?? "без власника")@(d.EscalateTo is { } e ? $" → {e}" : "")
+                            · @b.Held @Svg.Plural(b.Held, "задача", "задачі", "задач")@(b.Downstream.Count > 0 ? $" ({b.Tasks.Count} напряму)" : "")
+                        </span>
+                    </button>
+                }
+                @if (o.Blockers.Count > 5) { <p class="mut small">Ще @(o.Blockers.Count - 5) — у вкладці «Зв'язки».</p> }
+            </section>
+
+            @if (o.Owners.Count > 0)
+            {
+                <section class="ov-panel">
+                    <h3>Рішення за власниками</h3>
+                    @foreach (var w in o.Owners)
+                    {
+                        <div class="ov-owner">
+                            <span>@(w.Owner ?? "Без власника")</span>
+                            <span class="ov-meter" aria-hidden="true"><span style="width:@Pct(w.Open.Count, o.Owners[0].Open.Count)"></span></span>
+                            <b>@w.Open.Count</b>
+                        </div>
+                    }
+                </section>
+            }
+
+            @if (State is { } st && (st.Drift.Count > 0 || st.Suspect.Count > 0))
+            {
+                <section class="ov-panel">
+                    <h3>Розходження з планом</h3>
+                    <ul class="ov-list">
+                        @foreach (var x in st.Drift) { <li>@x</li> }
+                        @foreach (var x in st.Suspect)
+                        {
+                            <li><button class="ov-link" @onclick="@(() => OnSelect.InvokeAsync($"task:{x.Task}"))">@x.Task</button> зроблено до зміни <code>@View.Split(x.Key).Id</code> у <code>@Short(x.Commit)</code></li>
+                        }
+                    </ul>
+                </section>
+            }
+        </aside>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Chain Chain { get; set; } = default!;
+    [Parameter] public ProjectState? State { get; set; }
+    [Parameter] public TestCoverage? Tests { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+
+    private Overview o = default!;
+
+    protected override void OnParametersSet()
+    {
+        o = Overview.Compute(Chain, State);
+    }
+
+    private int OpenCount => Chain.Decisions.Keys.Count(d => Chain.OpenDecisions([d]).Count > 0);
+    private int Verified => Tests is null ? 0 : Chain.Criteria.Keys.Count(Tests.Verified);
+    private int Failed => Tests?.Failed.Count() ?? 0;
+    private bool IsTop(string decision) => o.Blockers.Count > 0 && o.Blockers[0].Decision == decision;
+
+    private static string Pct(int part, int whole) => whole == 0 ? "0%" : Svg.N(100.0 * part / whole) + "%";
+    private static string Short(string commit) => commit.Length > 7 ? commit[..7] : commit;
+
+    private string Cell(string task)
+    {
+        var s = State?.Tasks.GetValueOrDefault(task)?.State;
+        if (s == TaskState.Done) return "done";
+        if (s == TaskState.InProgress) return "doing";
+        if (o.Ready.Contains(task)) return "ready";
+        return Chain.OpenDecisions(Chain.Tasks[task].Decisions).Count > 0 ? "held" : "wait";
+    }
+
+    private string CellName(string task) => Cell(task) switch
+    {
+        "done" => "злито",
+        "doing" => "в роботі",
+        "ready" => "готова",
+        "held" => "чекає рішення",
+        _ => "чекає задач",
+    };
+}
