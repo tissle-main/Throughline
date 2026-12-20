@@ -145,11 +145,12 @@ public sealed class GitHubApi(HttpClient http, string token)
         if (artifact is null) return null;
         if (artifact["size_in_bytes"]?.GetValue<long>() > MaxArtifactBytes) throw new GitHubException("Артефакт CI завеликий: це не стан робіт.");
 
-        using var request = Request(HttpMethod.Get, $"repos/{repository}/actions/artifacts/{artifact["id"]}/zip");
+        var zipPath = $"repos/{repository}/actions/artifacts/{artifact["id"]}/zip";
+        using var request = Request(HttpMethod.Get, zipPath);
         // GitHub answers with a redirect to the archive; HttpClient follows it and does not carry the token there.
         using var response = await http.SendAsync(request, cancel);
         if (!response.IsSuccessStatusCode)
-            throw new GitHubException(Explain(response.StatusCode, request.RequestUri!.AbsolutePath, await response.Content.ReadAsStringAsync(cancel)), (int)response.StatusCode);
+            throw new GitHubException(Explain(response.StatusCode, zipPath, await response.Content.ReadAsStringAsync(cancel), Accepted(response)), (int)response.StatusCode);
         var zip = await response.Content.ReadAsByteArrayAsync(cancel);
         return new CiFiles(Str(artifact["workflow_run"], "head_sha") ?? "", artifact["created_at"]?.GetValue<DateTimeOffset>() ?? default, Unzip(zip));
     }
@@ -187,9 +188,12 @@ public sealed class GitHubApi(HttpClient http, string token)
         if (body is not null) request.Content = JsonContent.Create(body);
         using var response = await http.SendAsync(request, cancel);
         var text = await response.Content.ReadAsStringAsync(cancel);
-        if (!response.IsSuccessStatusCode) throw new GitHubException(Explain(response.StatusCode, path, text), (int)response.StatusCode);
+        if (!response.IsSuccessStatusCode) throw new GitHubException(Explain(response.StatusCode, path, text, Accepted(response)), (int)response.StatusCode);
         return JsonNode.Parse(text) ?? new JsonObject();
     }
+
+    private static string? Accepted(HttpResponseMessage response) =>
+        response.Headers.TryGetValues("X-Accepted-GitHub-Permissions", out var v) ? string.Join(",", v) : null;
 
     private HttpRequestMessage Request(HttpMethod method, string path)
     {
@@ -201,14 +205,21 @@ public sealed class GitHubApi(HttpClient http, string token)
     }
 
     /// <summary>A refusal in words the person can act on.</summary>
-    private static string Explain(HttpStatusCode status, string path, string text)
+    /// <param name="accepted">The permissions GitHub says the request needs (X-Accepted-GitHub-Permissions), if it says.</param>
+    private static string Explain(HttpStatusCode status, string path, string text, string? accepted = null)
     {
         string? message = null;
         try { message = JsonNode.Parse(text)?["message"]?.GetValue<string>(); } catch (JsonException) { }
+        // GitHub's own words, so a refusal can be told apart from another: "Resource not accessible by integration; потрібно: actions=read".
+        var said = string.Join("; ", new[] { message, accepted is null ? null : $"потрібно: {accepted}" }.Where(x => !string.IsNullOrEmpty(x)));
+        var github = said.Length == 0 ? "" : $" GitHub: «{said}».";
         return status switch
         {
             HttpStatusCode.Unauthorized => "Вхід у GitHub застарів: увійдіть ще раз.",
-            HttpStatusCode.Forbidden when path.Contains("/actions/") => "GitHub не дав прочитати запуски CI: застосунку потрібен дозвіл Actions (читання).",
+            HttpStatusCode.Forbidden when path.Contains("/actions/") && path.EndsWith("/zip", StringComparison.Ordinal) =>
+                $"GitHub знайшов запуск CI, але не дав завантажити його артефакт.{github}",
+            HttpStatusCode.Forbidden when path.Contains("/actions/") =>
+                $"GitHub не дав прочитати запуски CI: застосунку потрібен дозвіл Actions (читання), прийнятий у встановленні, а після зміни дозволів — новий вхід.{github}",
             HttpStatusCode.Forbidden when path.Contains("/git/") || path.Contains("/pulls") => "GitHub не дозволив запис: потрібне право писати в репозиторій, а застосунку — дозволи Contents і Pull requests.",
             HttpStatusCode.NotFound when path.Contains("/git/ref/heads/") => "Такої гілки немає.",
             HttpStatusCode.NotFound => "Не знайдено: репозиторію немає або застосунок на ньому не встановлено.",
