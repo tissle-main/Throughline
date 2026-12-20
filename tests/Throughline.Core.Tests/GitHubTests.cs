@@ -13,6 +13,7 @@ public class GitHubTests
     {
         public readonly Dictionary<string, (HttpStatusCode Status, string Body)> Routes = [];
         public readonly List<(string Route, string? Body, string? Auth)> Sent = [];
+        public readonly Dictionary<string, byte[]> Files = [];
 
         public FakeGitHub On(string route, object body, HttpStatusCode status = HttpStatusCode.OK)
         {
@@ -24,6 +25,7 @@ public class GitHubTests
         {
             var route = $"{request.Method} {request.RequestUri!.AbsoluteUri.Replace(GitHubApi.Root, "")}";
             Sent.Add((route, request.Content is null ? null : await request.Content.ReadAsStringAsync(cancel), request.Headers.Authorization?.ToString()));
+            if (Files.TryGetValue(route, out var bytes)) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
             var (status, body) = Routes.TryGetValue(route, out var r) ? r : (HttpStatusCode.NotFound, """{"message":"Not Found"}""");
             return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         }
@@ -213,5 +215,102 @@ public class GitHubTests
 
         await OAuth.Exchange(new HttpClient(gh), "id", "secret", null, "ghr_1");
         Assert.Equal("client_id=id&client_secret=secret&grant_type=refresh_token&refresh_token=ghr_1", gh.Sent[1].Body);
+    }
+
+    private static byte[] Zip(params (string Name, string Text)[] entries)
+    {
+        using var stream = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var (name, text) in entries)
+            {
+                using var w = new StreamWriter(zip.CreateEntry(name).Open());
+                w.Write(text);
+            }
+        return stream.ToArray();
+    }
+
+    private static FakeGitHub Artifacts() => new FakeGitHub()
+        .On("GET repos/o/r/actions/artifacts?name=throughline-state&per_page=50", new
+        {
+            artifacts = new object[]
+            {
+                new { id = 9, expired = false, size_in_bytes = 900, created_at = "2026-12-20T12:00:00Z", workflow_run = new { head_branch = "feature", head_sha = "f1" } },
+                new { id = 8, expired = true, size_in_bytes = 900, created_at = "2026-12-20T11:00:00Z", workflow_run = new { head_branch = "main", head_sha = "e1" } },
+                new { id = 7, expired = false, size_in_bytes = 900, created_at = "2026-12-19T10:00:00Z", workflow_run = new { head_branch = "main", head_sha = "d1" } },
+            },
+        });
+
+    [Fact]
+    public async Task CiFilesAreTheLastLiveArtifactOfTheBranch()
+    {
+        var gh = Artifacts();
+        gh.Files["GET repos/o/r/actions/artifacts/7/zip"] = Zip(("throughline.state.json", "{\"tasks\":{}}"), ("throughline.tests.json", "{}"), ("other.txt", "x"));
+        var ci = await new GitHubApi(new HttpClient(gh), "tok").CiFiles("o/r", "main");
+        Assert.NotNull(ci);
+        Assert.Equal("d1", ci.Commit);
+        Assert.Equal(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), ci.Created);
+        Assert.Equal(["throughline.state.json", "throughline.tests.json"], ci.Files.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("{\"tasks\":{}}", ci.Files["throughline.state.json"]);
+        Assert.All(gh.Sent, s => Assert.Equal("Bearer tok", s.Auth));
+        Assert.Null(await new GitHubApi(new HttpClient(gh), "tok").CiFiles("o/r", "other"));
+    }
+
+    [Fact]
+    public async Task CiFilesExplainAMissingActionsPermissionAndABrokenArchive()
+    {
+        var refused = new FakeGitHub().On("GET repos/o/r/actions/artifacts?name=throughline-state&per_page=50",
+            new { message = "Resource not accessible by integration" }, HttpStatusCode.Forbidden);
+        var e = await Assert.ThrowsAsync<GitHubException>(() => new GitHubApi(new HttpClient(refused), "tok").CiFiles("o/r", "main"));
+        Assert.Contains("Actions", e.Message);
+        Assert.Equal(403, e.Status);
+
+        var gh = Artifacts();
+        gh.Files["GET repos/o/r/actions/artifacts/7/zip"] = Encoding.UTF8.GetBytes("not a zip");
+        await Assert.ThrowsAsync<GitHubException>(() => new GitHubApi(new HttpClient(gh), "tok").CiFiles("o/r", "main"));
+    }
+
+    [Fact]
+    public void StateFunctionLiesBesideTheTokenFunction()
+    {
+        Assert.Equal("https://x.azurewebsites.net/api/state", CiState.Endpoint("https://x.azurewebsites.net/api/token"));
+        Assert.Equal("http://localhost:7071/api/state", CiState.Endpoint("http://localhost:7071/api/token/"));
+        Assert.Equal("", CiState.Endpoint(""));
+    }
+
+    [Fact]
+    public void StateRequestNeedsARepositoryAndABranch()
+    {
+        Assert.True(CiState.IsValid(new CiRequest("o/r.x", "feature/US-08.2")));
+        Assert.False(CiState.IsValid(new CiRequest("o/r/../x", "main")));
+        Assert.False(CiState.IsValid(new CiRequest("o", "main")));
+        Assert.False(CiState.IsValid(new CiRequest("o/r", "")));
+        Assert.False(CiState.IsValid(new CiRequest("o/r", "a..b")));
+        Assert.False(CiState.IsValid(null));
+    }
+
+    private sealed class Answer(HttpStatusCode status, string? body) : HttpMessageHandler
+    {
+        public string? Auth, Sent;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+        {
+            Auth = request.Headers.Authorization?.ToString();
+            Sent = await request.Content!.ReadAsStringAsync(cancel);
+            return new HttpResponseMessage(status) { Content = new StringContent(body ?? "", Encoding.UTF8, "application/json") };
+        }
+    }
+
+    [Fact]
+    public async Task BrowserAsksTheStateFunctionWithTheToken()
+    {
+        var ok = new Answer(HttpStatusCode.OK, """{"commit":"d1","created":"2026-12-19T10:00:00Z","files":{"throughline.state.json":"{}"}}""");
+        var (files, error) = await CiState.Request(new HttpClient(ok), "https://x/api/state", "tok", "o/r", "main");
+        Assert.Null(error);
+        Assert.Equal("d1", files!.Commit);
+        Assert.Equal("Bearer tok", ok.Auth);
+        Assert.Equal("""{"repository":"o/r","branch":"main"}""", ok.Sent);
+
+        Assert.Equal((null, null), await CiState.Request(new HttpClient(new Answer(HttpStatusCode.NotFound, null)), "https://x/api/state", "tok", "o/r", "main"));
+        var (_, refused) = await CiState.Request(new HttpClient(new Answer(HttpStatusCode.Forbidden, """{"error":"потрібен дозвіл Actions"}""")), "https://x/api/state", "tok", "o/r", "main");
+        Assert.Equal("потрібен дозвіл Actions", refused);
     }
 }

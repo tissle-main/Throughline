@@ -125,6 +125,53 @@ public sealed class GitHubApi(HttpClient http, string token)
         return Str(commit, "sha")!;
     }
 
+    /// <summary>The artifact CI uploads with the state of the work and the tests (ci.yml).</summary>
+    public const string StateArtifact = "throughline-state";
+
+    /// <summary>A bigger artifact is not the one CI writes: it is not downloaded.</summary>
+    public const long MaxArtifactBytes = 5 * 1024 * 1024;
+
+    /// <summary>
+    /// The files the last CI run of a branch left for the site (artifact <see cref="StateArtifact"/>); null when no run of that branch
+    /// left one or it expired. Needs the app's Actions permission (read). Runs on the server: the archive lies in storage
+    /// that does not answer pages of other sites.
+    /// </summary>
+    public async Task<CiFiles?> CiFiles(string repository, string branch, CancellationToken cancel = default)
+    {
+        var list = await Get($"repos/{repository}/actions/artifacts?name={StateArtifact}&per_page=50", cancel);
+        // Newest first: the first one of this branch is its last run.
+        var artifact = list["artifacts"]?.AsArray().FirstOrDefault(a =>
+            a?["expired"]?.GetValue<bool>() != true && Str(a?["workflow_run"], "head_branch") == branch);
+        if (artifact is null) return null;
+        if (artifact["size_in_bytes"]?.GetValue<long>() > MaxArtifactBytes) throw new GitHubException("Артефакт CI завеликий: це не стан робіт.");
+
+        using var request = Request(HttpMethod.Get, $"repos/{repository}/actions/artifacts/{artifact["id"]}/zip");
+        // GitHub answers with a redirect to the archive; HttpClient follows it and does not carry the token there.
+        using var response = await http.SendAsync(request, cancel);
+        if (!response.IsSuccessStatusCode)
+            throw new GitHubException(Explain(response.StatusCode, request.RequestUri!.AbsolutePath, await response.Content.ReadAsStringAsync(cancel)), (int)response.StatusCode);
+        var zip = await response.Content.ReadAsByteArrayAsync(cancel);
+        return new CiFiles(Str(artifact["workflow_run"], "head_sha") ?? "", artifact["created_at"]?.GetValue<DateTimeOffset>() ?? default, Unzip(zip));
+    }
+
+    /// <summary>The state and tests files of an artifact archive, by name; anything else in it is left out.</summary>
+    public static Dictionary<string, string> Unzip(byte[] zip)
+    {
+        var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            using var archive = new System.IO.Compression.ZipArchive(new MemoryStream(zip), System.IO.Compression.ZipArchiveMode.Read);
+            foreach (var entry in archive.Entries)
+            {
+                if (entry.Name is not (ProjectState.FileName or TestCoverage.FileName) || entry.Length > MaxArtifactBytes) continue;
+                using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
+                files[entry.Name] = reader.ReadToEnd();
+            }
+        }
+        catch (InvalidDataException) { throw new GitHubException("Артефакт CI пошкоджено: це не архів zip."); }
+        return files;
+    }
+
     private async Task<string> Blob(string repository, string sha, CancellationToken cancel)
     {
         var blob = await Get($"repos/{repository}/git/blobs/{sha}", cancel);
@@ -136,15 +183,21 @@ public sealed class GitHubApi(HttpClient http, string token)
 
     private async Task<JsonNode> Send(HttpMethod method, string path, JsonNode? body, CancellationToken cancel)
     {
-        using var request = new HttpRequestMessage(method, Root + path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Headers.Accept.ParseAdd("application/vnd.github+json");
-        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+        using var request = Request(method, path);
         if (body is not null) request.Content = JsonContent.Create(body);
         using var response = await http.SendAsync(request, cancel);
         var text = await response.Content.ReadAsStringAsync(cancel);
         if (!response.IsSuccessStatusCode) throw new GitHubException(Explain(response.StatusCode, path, text), (int)response.StatusCode);
         return JsonNode.Parse(text) ?? new JsonObject();
+    }
+
+    private HttpRequestMessage Request(HttpMethod method, string path)
+    {
+        var request = new HttpRequestMessage(method, Root + path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Accept.ParseAdd("application/vnd.github+json");
+        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+        return request;
     }
 
     /// <summary>A refusal in words the person can act on.</summary>
@@ -155,6 +208,7 @@ public sealed class GitHubApi(HttpClient http, string token)
         return status switch
         {
             HttpStatusCode.Unauthorized => "Вхід у GitHub застарів: увійдіть ще раз.",
+            HttpStatusCode.Forbidden when path.Contains("/actions/") => "GitHub не дав прочитати запуски CI: застосунку потрібен дозвіл Actions (читання).",
             HttpStatusCode.Forbidden when path.Contains("/git/") || path.Contains("/pulls") => "GitHub не дозволив запис: потрібне право писати в репозиторій, а застосунку — дозволи Contents і Pull requests.",
             HttpStatusCode.NotFound when path.Contains("/git/ref/heads/") => "Такої гілки немає.",
             HttpStatusCode.NotFound => "Не знайдено: репозиторію немає або застосунок на ньому не встановлено.",

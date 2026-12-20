@@ -69,7 +69,24 @@ public sealed class GitHubSession(HttpClient http, IJSRuntime js, IConfiguration
     }
 
     /// <summary>The API with a fresh token: an expired one is renewed first. Throws when the person has to sign in again.</summary>
-    public async Task<GitHubApi> Api()
+    public async Task<GitHubApi> Api() => new(http, await Access());
+
+    /// <summary>
+    /// The state of the work and the tests from the last CI run of a branch, through the state function beside the token function.
+    /// Null files and null error: CI of this branch left none; not signed in — null and null too.
+    /// </summary>
+    public async Task<(CiFiles? Files, string? Error)> CiFiles(string repository, string branch)
+    {
+        await Restore();
+        if (token is null || CiState.Endpoint(AuthUrl) is not { Length: > 0 } endpoint) return (null, null);
+        string access;
+        try { access = await Access(); }
+        catch (GitHubException e) { return (null, e.Message); }
+        return await CiState.Request(http, endpoint, access, repository, branch);
+    }
+
+    /// <summary>A fresh token: an expired one is renewed first.</summary>
+    private async Task<string> Access()
     {
         await Restore();
         if (token is null) throw new GitHubException("Увійдіть через GitHub.");
@@ -81,7 +98,7 @@ public sealed class GitHubSession(HttpClient http, IJSRuntime js, IConfiguration
                 throw new GitHubException("Вхід у GitHub застарів: увійдіть ще раз.");
             }
         }
-        return new GitHubApi(http, token!.Access);
+        return token!.Access;
     }
 
     /// <summary>The signed-in person, asked once.</summary>
