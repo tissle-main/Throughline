@@ -25,6 +25,9 @@ public static class DocumentJson
     /// <summary>Writes a document as JSON; reading it back gives the same document.</summary>
     public static string Write(ThroughlineDocument doc) => JsonSerializer.Serialize(doc, WriteOptions);
 
+    /// <summary>A deep copy, to try a change and compare it with the document as it is.</summary>
+    public static ThroughlineDocument Copy(ThroughlineDocument doc) => JsonSerializer.Deserialize<ThroughlineDocument>(Write(doc), Options)!;
+
     public static ThroughlineDocument? Parse(string json, Diagnostics diagnostics)
     {
         try
