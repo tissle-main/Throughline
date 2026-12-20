@@ -11,7 +11,7 @@ code{font-size:13px;background:var(--panel);padding:1px 5px;border-radius:4px;ov
 
 /* One screen: top bars, then the diagram (scrolls by itself) beside the task panel. */
 .app{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100vh;height:100dvh}
-.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px 16px;border-bottom:1px solid var(--rule)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 16px;border-bottom:1px solid var(--rule)}
 .bar h1{font-size:15px;font-weight:500;margin:0;color:var(--mut)}
 header.bar{padding:8px 16px;gap:8px 20px}
 .brand{display:flex;align-items:center;gap:8px}
@@ -22,9 +22,6 @@ header.bar{padding:8px 16px;gap:8px 20px}
 .tabs button{font:inherit;font-size:14px;font-weight:500;min-height:36px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
 .tabs button:hover{background:var(--rule)}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.tabs button.tool{color:var(--mut);font-size:13px}
-.tabs button.tool[aria-pressed=true]{color:var(--bg)}
-.tabs .sep{width:1px;height:20px;background:var(--rule);margin:0 8px}
 .figs{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut)}
 .figs b{color:var(--ink);font-weight:600}
 .figs .last b{color:var(--accent)}
@@ -52,7 +49,6 @@ header.bar{padding:8px 16px;gap:8px 20px}
 .btn{font:inherit;font-size:14px;display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;position:relative}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
 .btn.ghost[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.hidden-input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .seg button{font:inherit;font-size:14px;background:transparent;color:var(--ink);border:0;border-right:1px solid var(--rule);padding:0 12px;min-height:34px;cursor:pointer}
 .seg button:last-child{border-right:0}
@@ -439,3 +435,23 @@ button.c:hover{outline:2px solid var(--act);outline-offset:1px}
 .gh-row{display:flex;flex-wrap:wrap;gap:12px}
 .gh-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:4px}
 .gh-actions .btn[disabled]{opacity:.5;cursor:default}
+/* Header: the document's source and the tools are menus; on a narrow screen the tabs become a list */
+.tabs-small{display:none}
+.tabs-small select{font:inherit;font-size:14px;font-weight:500;min-height:36px;padding:0 10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.file-input{display:none}
+.menu-wrap{position:relative}
+.menu-btn{gap:6px}
+.menu-btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.menu-src{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu-shade{position:fixed;inset:0;z-index:30}
+.menu{position:absolute;top:calc(100% + 6px);left:0;z-index:31;min-width:240px;display:flex;flex-direction:column;padding:6px;background:var(--bg);border:1px solid var(--rule);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.menu.right{left:auto;right:0;min-width:300px}
+.menu>a,.menu>button,.menu>label{display:flex;flex-direction:column;gap:2px;font:inherit;font-size:14px;text-align:left;text-decoration:none;color:var(--ink);background:none;border:0;border-radius:6px;padding:8px 10px;cursor:pointer}
+.menu>a:hover,.menu>button:hover:not([disabled]),.menu>label:hover{background:var(--panel)}
+.menu>button[disabled]{color:var(--mut);cursor:default}
+.menu>button[aria-current=page] b{color:var(--act)}
+.menu b{font-weight:600}
+.menu span{font-size:12px;color:var(--mut)}
+.menu hr{border:0;border-top:1px solid var(--rule);margin:4px 2px}
+@media(max-width:1100px){.tabs{display:none}.tabs-small{display:block}}

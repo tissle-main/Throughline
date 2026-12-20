@@ -17,28 +17,14 @@
         {
             <button aria-pressed="@(tab == t ? "true" : "false")" @onclick="() => Go(new View(t, node))">@View.TabName(t)</button>
         }
-        <span class="sep" aria-hidden="true"></span>
-        @foreach (var t in View.Tools)
-        {
-            <button class="tool" aria-pressed="@(tab == t ? "true" : "false")" @onclick="() => Go(new View(t, node))">@View.TabName(t)</button>
-        }
     </nav>
+    <label class="tabs-small">
+        <span class="sr-only">Екран</span>
+        <select value="@tab" @onchange="e => Go(new View(e.Value?.ToString() ?? View.OverviewTab, node))">
+            @foreach (var t in View.Screens.Concat(View.Tools)) { <option value="@t">@View.TabName(t)</option> }
+        </select>
+    </label>
     <div class="files">
-        <span class="mut small" title="@(folder ? $"Тека: {files.Count} файлів" : null)">@FileName</span>
-        <label class="btn">
-            Відкрити теку
-            <input type="file" webkitdirectory multiple class="hidden-input" @ref="folderInput" @onchange="() => Open(folderInput)" />
-        </label>
-        <label class="btn ghost">
-            Файл
-            <input type="file" accept=".thrln" class="hidden-input" @ref="fileInput" @onchange="() => Open(fileInput)" />
-        </label>
-        <button class="btn ghost" @onclick="Download" disabled="@(files.Count == 0)" title="@(folder ? "Тека архівом .zip" : "Файл .thrln")">Завантажити</button>
-        <button class="btn ghost" @onclick="LoadSample">Приклад</button>
-        @if (GitHub.Configured)
-        {
-            <button class="btn ghost" @onclick="() => OpenDialog(GitHubDialog.OpenMode)">GitHub</button>
-        }
         @if (source is not null && pending.Count > 0)
         {
             <button class="btn" @onclick="() => OpenDialog(GitHubDialog.ProposeMode)">@(proposal is null ? "Запропонувати зміни" : $"Додати до PR #{proposal.Number}") · @pending.Count</button>
@@ -47,8 +33,60 @@
         {
             <a class="mut small" href="@proposal.Url" target="_blank" rel="noopener">PR #@proposal.Number</a>
         }
+        <div class="menu-wrap">
+            <button class="btn ghost menu-btn" aria-haspopup="menu" aria-expanded="@(menu == SourceMenu ? "true" : "false")" @onclick="() => Toggle(SourceMenu)"
+                    title="Звідки документ і куди його зберегти">
+                <span class="menu-src">@(FileName ?? "Документ")</span><span aria-hidden="true">▾</span>
+            </button>
+            @if (menu == SourceMenu)
+            {
+                <div class="menu" role="menu">
+                    @if (source is not null)
+                    {
+                        <a role="menuitem" href="@RepositoryUrl(source)" target="_blank" rel="noopener" @onclick="() => menu = null">Відкрити на GitHub ↗</a>
+                        <hr />
+                    }
+                    @if (GitHub.Configured)
+                    {
+                        <button role="menuitem" @onclick="() => { menu = null; OpenDialog(GitHubDialog.OpenMode); }">З GitHub…</button>
+                    }
+                    <label role="menuitem" for="tl-folder">Тека з комп'ютера…</label>
+                    <label role="menuitem" for="tl-file">Файл .thrln…</label>
+                    <button role="menuitem" @onclick="LoadSample">Приклад (RoomBooking)</button>
+                    <hr />
+                    <button role="menuitem" @onclick="Download" disabled="@(files.Count == 0)">Завантажити @(folder ? "теку (.zip)" : "файл")</button>
+                </div>
+            }
+        </div>
+        <div class="menu-wrap">
+            <button class="btn ghost menu-btn" aria-haspopup="menu" aria-expanded="@(menu == ToolsMenu ? "true" : "false")" aria-pressed="@(View.Tools.Contains(tab) ? "true" : "false")"
+                    @onclick="() => Toggle(ToolsMenu)">@(View.Tools.Contains(tab) ? View.TabName(tab) : "Інструменти") <span aria-hidden="true">▾</span></button>
+            @if (menu == ToolsMenu)
+            {
+                <div class="menu right" role="menu">
+                    @foreach (var t in View.Tools)
+                    {
+                        <button role="menuitem" aria-current="@(tab == t ? "page" : null)" @onclick="() => { menu = null; Go(new View(t, node)); }">
+                            <b>@View.TabName(t)</b><span>@ToolHint(t)</span>
+                        </button>
+                    }
+                    @if (GitHub.SignedIn)
+                    {
+                        <hr />
+                        <button role="menuitem" @onclick="SignOut">Вийти з GitHub</button>
+                    }
+                </div>
+            }
+        </div>
+        <input id="tl-folder" type="file" webkitdirectory multiple class="file-input" @ref="folderInput" @onchange="() => Open(folderInput)" />
+        <input id="tl-file" type="file" accept=".thrln" class="file-input" @ref="fileInput" @onchange="() => Open(fileInput)" />
     </div>
 </header>
+
+@if (menu is not null)
+{
+    <div class="menu-shade" @onclick="() => menu = null"></div>
+}
 
 @if (restored)
 {
@@ -116,10 +154,6 @@
             else if (chain is not null && tab == View.ClientTab)
             {
                 <ClientScreen Chain="chain" State="state" OnSelect="SelectKey" OnDecision="OpenDecision" />
-            }
-            else if (chain is not null && tab == View.PlanTab)
-            {
-                <PlanGraph Chain="chain" State="state" Focus="@node" OnFocus="SelectKey" />
             }
             else if (chain is not null)
             {
@@ -193,7 +227,7 @@
     protected override void OnInitialized()
     {
         Show(Sample(), SampleName, keepUrl: true, save: false);
-        // A link can open a tab and an element directly: ?tab=plan&node=task:US-08.2.
+        // A link can open a tab and an element directly: ?tab=tasks&node=task:US-08.2.
         var view = ViewFromUri(Nav.Uri);
         ShowView(view);
         trail.Reset(view);
@@ -327,6 +361,7 @@
 
     private async Task LoadSample()
     {
+        menu = null;
         await Unlink();
         restored = false;
         state = null;
@@ -338,6 +373,7 @@
     /// <summary>A folder or a file chosen in the browser; a folder keeps the paths of its files.</summary>
     private async Task Open(ElementReference input)
     {
+        menu = null;
         var picked = await JS.InvokeAsync<List<FileText>>("throughline.readFiles", input);
         // The state of the work that CI computed from git (throughline state) may lie beside the document.
         var stateFile = picked.FirstOrDefault(f => f.Path.Split('/')[^1] == ProjectState.FileName);
@@ -440,6 +476,7 @@
     /// <summary>The document as the user keeps it: a folder as a .zip archive, one file as it is.</summary>
     private async Task Download()
     {
+        menu = null;
         if (!folder)
         {
             var one = files[0];
@@ -507,7 +544,9 @@
     {
         var query = Query(uri);
         string? Get(string key) => query.GetValueOrDefault(key) is { Length: > 0 } v ? v : null;
-        var tab = Get("tab") is View.DecisionsTab or View.TasksTab or View.ChecksTab or View.ClientTab or View.PlanTab or View.LinksTab or View.EditorTab ? Get("tab")! : View.OverviewTab;
+        // The plan tab is gone: its links open the tasks screen, which shows the same order of the work.
+        var asked = Get("tab") == "plan" ? View.TasksTab : Get("tab");
+        var tab = asked is View.DecisionsTab or View.TasksTab or View.ChecksTab or View.ClientTab or View.LinksTab or View.EditorTab ? asked : View.OverviewTab;
         return new View(tab, Get("node"));
     }
 
@@ -515,6 +554,30 @@
 
     private void Key(KeyboardEventArgs e)
     {
-        if (e.Key == "Escape" && tab != View.EditorTab) Close();
+        if (e.Key != "Escape") return;
+        if (menu is not null) menu = null;
+        else if (tab != View.EditorTab) Close();
+    }
+
+    // The open menu of the header, if any.
+    private const string SourceMenu = "source", ToolsMenu = "tools";
+    private string? menu;
+
+    private void Toggle(string which) => menu = menu == which ? null : which;
+
+    private static string ToolHint(string tool) => tool switch
+    {
+        View.LinksTab => "увесь ланцюг: цілі → історії → критерії → задачі",
+        View.EditorTab => "форми й YAML для всіх елементів",
+        _ => "",
+    };
+
+    private static string RepositoryUrl(RepositoryDocument d) =>
+        $"https://github.com/{d.Repository}/tree/{Uri.EscapeDataString(d.Branch).Replace("%2F", "/")}{(d.Folder.Length == 0 ? "" : "/" + d.Folder)}";
+
+    private async Task SignOut()
+    {
+        menu = null;
+        await GitHub.SignOut();
     }
 }
