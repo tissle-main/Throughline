@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Throughline.Core\Throughline.Core.csproj" />
     <ProjectReference Include="..\Throughline.Yaml\Throughline.Yaml.csproj" />
+    <ProjectReference Include="..\Throughline.GitHub\Throughline.GitHub.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- The sample folder ships inside the app, so the first screen needs no request. -->

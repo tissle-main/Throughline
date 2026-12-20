@@ -1,6 +1,7 @@
 @implements IDisposable
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject GitHubSession GitHub
 
 <PageTitle>@(Doc?.Vision?.Product is { } n ? $"{n} · Throughline" : "Throughline")</PageTitle>
 
@@ -34,6 +35,18 @@
         </label>
         <button class="btn ghost" @onclick="Download" disabled="@(files.Count == 0)" title="@(folder ? "Тека архівом .zip" : "Файл .thrln")">Завантажити</button>
         <button class="btn ghost" @onclick="LoadSample">Приклад</button>
+        @if (GitHub.Configured)
+        {
+            <button class="btn ghost" @onclick="() => OpenDialog(GitHubDialog.OpenMode)">GitHub</button>
+        }
+        @if (source is not null && pending.Count > 0)
+        {
+            <button class="btn" @onclick="() => OpenDialog(GitHubDialog.ProposeMode)">@(proposal is null ? "Запропонувати зміни" : $"Додати до PR #{proposal.Number}") · @pending.Count</button>
+        }
+        else if (proposal is not null)
+        {
+            <a class="mut small" href="@proposal.Url" target="_blank" rel="noopener">PR #@proposal.Number</a>
+        }
     </div>
 </header>
 
@@ -44,6 +57,12 @@
         <button class="btn ghost" @onclick="LoadSample">Почати з прикладу</button>
         <button class="close" @onclick="() => restored = false" aria-label="Сховати">×</button>
     </div>
+}
+
+@if (dialog is not null)
+{
+    <GitHubDialog Mode="@dialog" Source="source" Proposal="proposal" CanPush="canPush" Changes="pending" Message="@dialogMessage"
+                  OnOpened="Opened" OnProposed="Proposed" OnClose="() => dialog = null" />
 }
 
 <div class="main @(SideOpen ? "open" : "")">
@@ -191,9 +210,93 @@
             Show(saved, string.IsNullOrEmpty(draft.Name) ? null : draft.Name, keepUrl: true, save: false);
             ShowView(ViewFromUri(Nav.Uri));
             restored = true;
+            // A draft read from GitHub stays linked to its repository, so its changes can still be proposed.
+            await RestoreLink();
             StateHasChanged();
         }
+        else await SaveLink();
+        await ReturnFromGitHub();
     }
+
+    // The document read from GitHub, the pull request proposed from it, and what changed since it was read or last proposed.
+    private RepositoryDocument? source;
+    private Proposal? proposal;
+    private bool canPush = true;
+    private List<FileChange> pending = [];
+    private string? dialog, dialogMessage;
+
+    private const string LinkKey = "throughline.github.source";
+
+    private sealed record Link(RepositoryDocument Source, Proposal? Proposal, bool CanPush);
+
+    private void OpenDialog(string mode)
+    {
+        dialogMessage = null;
+        dialog = mode;
+    }
+
+    /// <summary>The page came back from signing in on GitHub (?code=&amp;state=): take the token, clean the address, offer the repositories.</summary>
+    private async Task ReturnFromGitHub()
+    {
+        var query = Query(Nav.Uri);
+        if (query.GetValueOrDefault("code") is not { Length: > 0 } code || query.GetValueOrDefault("state") is not { Length: > 0 } st) return;
+        var failed = await GitHub.Complete(code, st);
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["code"] = null, ["state"] = null }), replace: true);
+        dialogMessage = failed;
+        dialog = source is not null && pending.Count > 0 ? GitHubDialog.ProposeMode : GitHubDialog.OpenMode;
+        StateHasChanged();
+    }
+
+    private async Task Opened((RepositoryDocument Document, bool CanPush) opened)
+    {
+        dialog = null;
+        restored = false;
+        state = null;
+        tests = null;
+        Remember();
+        (source, proposal, canPush) = (opened.Document, null, opened.CanPush);
+        Show([.. opened.Document.Files.Select(f => new FileText(f.Path, f.Text))], $"{opened.Document.Repository} · {opened.Document.Branch}");
+        await SaveLink();
+    }
+
+    /// <summary>The changes went to GitHub: what is proposed now is the new base, further changes go to the same pull request.</summary>
+    private async Task Proposed(Proposal pr)
+    {
+        proposal = pr;
+        source = source! with { Commit = pr.Commit, Files = [.. files.Select(f => new DocumentFile(f.Path, f.Text))] };
+        Recount();
+        await SaveLink();
+    }
+
+    /// <summary>The document no longer comes from GitHub (the sample, a local folder).</summary>
+    private async Task Unlink()
+    {
+        (source, proposal, canPush) = (null, null, true);
+        pending = [];
+        await SaveLink();
+    }
+
+    private async Task SaveLink()
+    {
+        if (source is null) await JS.InvokeVoidAsync("localStorage.removeItem", LinkKey);
+        else await JS.InvokeVoidAsync("localStorage.setItem", LinkKey, System.Text.Json.JsonSerializer.Serialize(new Link(source, proposal, canPush)));
+    }
+
+    private async Task RestoreLink()
+    {
+        var saved = await JS.InvokeAsync<string?>("localStorage.getItem", LinkKey);
+        if (saved is null) return;
+        try
+        {
+            if (System.Text.Json.JsonSerializer.Deserialize<Link>(saved) is { } link) (source, proposal, canPush) = (link.Source, link.Proposal, link.CanPush);
+        }
+        catch (System.Text.Json.JsonException) { source = null; }
+        Recount();
+    }
+
+    /// <summary>What a pull request would change: files that mean something else than in the branch.</summary>
+    private void Recount() =>
+        pending = source is null || !folder ? [] : FileChanges.Between(source.Files, [.. files.Select(f => new DocumentFile(f.Path, f.Text))]);
 
     private sealed record Draft(string Text, string? Name);
 
@@ -222,8 +325,9 @@
         })];
     }
 
-    private void LoadSample()
+    private async Task LoadSample()
     {
+        await Unlink();
         restored = false;
         state = null;
         tests = null;
@@ -240,6 +344,7 @@
         var testsFile = picked.FirstOrDefault(f => f.Path.Split('/')[^1] == TestCoverage.FileName);
         var texts = picked.Where(f => DocumentFolder.IsDocumentFile(f.Path)).ToList();
         if (texts.Count == 0) return;
+        await Unlink();
         var name = texts.Count == 1 ? texts[0].Path : texts[0].Path.Split('/')[0];
         Remember();
         state = Read<ProjectState>(stateFile?.Text);
@@ -267,6 +372,7 @@
         node = null;
         trail.Reset(new View(tab));
         if (save) SaveDraft();
+        Recount();
         // A new document starts a new path; the old ids mean nothing in it.
         if (!keepUrl) Go(new View(tab), replace: true);
     }
@@ -284,6 +390,7 @@
         Result = DocumentYaml.LoadFiles([.. files.Select(f => (f.Path, f.Text))]);
         chain = Result.Chain ?? new Chain(doc);
         SaveDraft();
+        Recount();
     }
 
     private void Remember()
@@ -390,12 +497,15 @@
         node = view.Node;
     }
 
-    private static View ViewFromUri(string uri)
-    {
-        var query = new Uri(uri).Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+    private static Dictionary<string, string> Query(string uri) =>
+        new Uri(uri).Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
             .Select(p => p.Split('=', 2))
             .GroupBy(p => Uri.UnescapeDataString(p[0]))
             .ToDictionary(g => g.Key, g => g.Last() is var p && p.Length > 1 ? Uri.UnescapeDataString(p[1]) : "");
+
+    private static View ViewFromUri(string uri)
+    {
+        var query = Query(uri);
         string? Get(string key) => query.GetValueOrDefault(key) is { Length: > 0 } v ? v : null;
         var tab = Get("tab") is View.DecisionsTab or View.TasksTab or View.ChecksTab or View.ClientTab or View.PlanTab or View.LinksTab or View.EditorTab ? Get("tab")! : View.OverviewTab;
         return new View(tab, Get("node"));

@@ -1,0 +1,30 @@
+name: Publish sign-in function
+
+# Publishes Throughline.Auth (the GitHub sign-in token exchange) to Azure Functions.
+# Setup: README, «Вхід через GitHub». Needs the repository variable THROUGHLINE_AUTH_APP (the function app's name)
+# and the secret AZURE_FUNCTIONAPP_PUBLISH_PROFILE (its publish profile); without them the job is skipped.
+
+on:
+  push:
+    branches: [main]
+    paths: [src/Throughline.Auth/**, src/Throughline.GitHub/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: vars.THROUGHLINE_AUTH_APP != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/Throughline.Auth/Throughline.Auth.csproj -c Release -o auth
+      - uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.THROUGHLINE_AUTH_APP }}
+          package: auth
+          publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE }}

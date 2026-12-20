@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The GitHub REST API over HttpClient: read a document from a branch, propose changes as a pull request, exchange a sign-in code for a token.
+       No packages, so it runs in the browser (Throughline.Web) and in the token function (Throughline.Auth). -->
+  <PropertyGroup>
+    <RootNamespace>Throughline.GitHub</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Throughline.Core\Throughline.Core.csproj" />
+    <ProjectReference Include="..\Throughline.Yaml\Throughline.Yaml.csproj" />
+  </ItemGroup>
+</Project>

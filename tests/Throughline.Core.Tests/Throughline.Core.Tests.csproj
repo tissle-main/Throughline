@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\src\Throughline.Core\Throughline.Core.csproj" />
     <ProjectReference Include="..\..\src\Throughline.Yaml\Throughline.Yaml.csproj" />
     <ProjectReference Include="..\..\src\Throughline.Git\Throughline.Git.csproj" />
+    <ProjectReference Include="..\..\src\Throughline.GitHub\Throughline.GitHub.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\samples\**\*.thrln" Link="samples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
