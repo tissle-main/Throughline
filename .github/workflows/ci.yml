@@ -8,6 +8,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # коментар Throughline у PR
     env:
       DOC: samples/roombooking   # документ throughline цього репозиторію — приклад; у проєкті команди це .throughline
     steps:
@@ -42,6 +45,26 @@ jobs:
         run: dotnet run --project src/Throughline.Cli -c Release --no-build -- state "$DOC" throughline.state.json >> "$GITHUB_STEP_SUMMARY"
       - name: Тести критеріїв
         run: dotnet run --project src/Throughline.Cli -c Release --no-build -- tests "$DOC" . --trx TestResults --out throughline.tests.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Коментар у PR
+        if: github.event_name == 'pull_request'
+        continue-on-error: true # у PR із форка токен лише читає: коментар не публікується, звіт лишається в підсумку
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          dotnet run --project src/Throughline.Cli -c Release --no-build -- pr "../base/$DOC" "$DOC" \
+            --branch "$HEAD_REF" --commits "origin/$BASE_REF..$HEAD_SHA" --src . --trx TestResults > throughline-pr.md
+          # Той самий коментар на кожен пуш: його перший рядок — <!-- throughline -->.
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- throughline -->")) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@throughline-pr.md > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@throughline-pr.md > /dev/null
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: throughline-state

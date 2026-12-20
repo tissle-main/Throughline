@@ -72,6 +72,11 @@ public sealed class GitHistory(string documentPath)
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
     }
 
+    /// <summary>The messages of the commits of a range, such as "origin/main..HEAD" for the commits of a pull request.</summary>
+    public IReadOnlyList<string> Messages(string range) =>
+        Git("log", $"--format=%B{Record}", range, "--").Split(Record, StringSplitOptions.RemoveEmptyEntries)
+            .Select(m => m.Trim('\n')).Where(m => m.Length > 0).ToList();
+
     /// <summary>Local and remote branches, by short name.</summary>
     public IReadOnlyList<string> Branches() =>
         Git("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes").Split('\n', StringSplitOptions.RemoveEmptyEntries);
