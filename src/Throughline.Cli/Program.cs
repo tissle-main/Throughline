@@ -11,6 +11,10 @@ using Throughline.Yaml;
 // throughline pr <base> <head> [--branch <гілка>] [--commits <діапазон>] [--src <код>] [--trx <файл чи тека>]...
 //                                   — коментар до PR (Markdown у stdout): вплив, задачі PR, стан після злиття, тести.
 //                                     Стан рахується на коміті, де запущено: у CI це злиття PR із базовою гілкою.
+// throughline codeowners <path> [--out <файл>] [--check]
+//                                   — CODEOWNERS з графа: власники файлів документа за посадами з team. Запускати з кореня
+//                                     репозиторію; пише частину між «# >>> throughline» і «# <<< throughline» у
+//                                     .github/CODEOWNERS (решту файла не чіпає). --check: код 1, якщо файл не відповідає документу.
 // <path> — файл (*.thrln) або тека (.throughline/).
 
 var console = Console.Out;
@@ -28,6 +32,8 @@ switch (args)
         return Tests(path, source, rest);
     case ["pr", var before, var after, .. var rest]:
         return PullRequestComment(before, after, rest);
+    case ["codeowners", var path, .. var rest]:
+        return Owners(path, rest);
     default:
         Console.Error.WriteLine("""
             Використання:
@@ -36,6 +42,7 @@ switch (args)
               throughline state <файл або тека> [<куди писати JSON>]
               throughline tests <файл або тека> <тека з кодом тестів> [--trx <файл чи тека>]... [--out <JSON>]
               throughline pr <base> <head> [--branch <гілка>] [--commits <діапазон>] [--src <тека з кодом>] [--trx <файл чи тека>]...
+              throughline codeowners <файл або тека> [--out <файл CODEOWNERS>] [--check]
             """);
         return 2;
 }
@@ -155,6 +162,48 @@ int PullRequestComment(string beforePath, string afterPath, string[] options)
     var work = PullRequestReport.Analyze(head.Chain, new PullRequest(branch, messages), stateBefore, stateAfter, tests, !impact.IsEmpty);
     console.Write(PullRequestReport.ToMarkdown(head, impact, work, stateAfter, tests));
     // The comment is posted whatever it says; check and tests fail the build on their own.
+    return 0;
+}
+
+int Owners(string path, string[] options)
+{
+    var output = Path.Combine(".github", "CODEOWNERS");
+    var check = false;
+    for (var i = 0; i < options.Length; i++)
+    {
+        if (options[i] == "--check") check = true;
+        else if (options[i] == "--out" && i + 1 < options.Length) output = options[++i];
+    }
+    var now = Load(path);
+    if (!now.Success || now.Document is null)
+    {
+        console.WriteLine($"Документ у {path} має помилки, CODEOWNERS не складено.");
+        return 1;
+    }
+    // Paths in CODEOWNERS start at the root of the repository: the tool runs there.
+    var location = Path.GetRelativePath(Directory.GetCurrentDirectory(), Path.GetFullPath(path)).Replace('\\', '/');
+    if (location.StartsWith("..", StringComparison.Ordinal))
+    {
+        console.WriteLine($"Документ {path} лежить поза поточною текою: запускайте з кореня репозиторію.");
+        return 2;
+    }
+    var result = CodeOwners.Build(now.Document, location == "." ? "" : location, Directory.Exists(path));
+    foreach (var gap in result.Gaps) console.WriteLine($"попередження — {gap}");
+    var existing = File.Exists(output) ? File.ReadAllText(output) : null;
+    var merged = CodeOwners.Merge(existing, CodeOwners.Block(result, location));
+    if (check)
+    {
+        if (existing?.Replace("\r\n", "\n") == merged)
+        {
+            console.WriteLine($"{output} відповідає документу.");
+            return 0;
+        }
+        console.WriteLine($"{output} не відповідає документу. Оновіть: throughline codeowners {path}");
+        return 1;
+    }
+    if (Path.GetDirectoryName(output) is { Length: > 0 } dir) Directory.CreateDirectory(dir);
+    File.WriteAllText(output, merged);
+    console.WriteLine($"Записано {output}; рядків власників: {result.Rules.Count}.");
     return 0;
 }
 
