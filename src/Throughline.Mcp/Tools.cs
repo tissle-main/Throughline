@@ -15,7 +15,7 @@ public static class Tools
 {
     [McpServerTool(Name = "task_context", ReadOnly = true)]
     [Description("Усе, що потрібно для однієї задачі throughline: навіщо вона (критерії приймання й історії, вимоги), " +
-                 "коли готова, на що чекає, рішення, Definition of Done, правила проєкту й терміни. Викликайте перед початком роботи над задачею.")]
+                 "коли готова, на що чекає, рішення, кого питати (посади й люди з команди), Definition of Done, правила проєкту й терміни. Викликайте перед початком роботи над задачею.")]
     public static string TaskContext(DocumentSource source, [Description("Ідентифікатор задачі, наприклад T-12 або US-08.1")] string taskId)
     {
         var r = source.Load();

@@ -41,10 +41,7 @@ public sealed class ImpactReport
     public IReadOnlyDictionary<string, IReadOnlyList<Person>> People { get; init; } = new Dictionary<string, IReadOnlyList<Person>>();
 
     /// <summary>A post with the people who hold it: «Власник продукту (@maria-po, Ірина Бондар)» — a login mentions the person on GitHub.</summary>
-    public string Who(string post) =>
-        People.TryGetValue(post, out var people) && people.Count > 0
-            ? $"{post} ({string.Join(", ", people.Select(p => string.IsNullOrWhiteSpace(p.Github) ? p.Name : "@" + p.Github.Trim()))})"
-            : post;
+    public string Who(string post) => Teams.Who(post, People.GetValueOrDefault(post) ?? []);
 
     /// <summary>The vision, a goal, a quality requirement or a promise to someone outside changed.</summary>
     public required bool Strict { get; init; }
@@ -143,7 +140,7 @@ public static class Impact
             Stories = [.. stories],
             Tasks = [.. tasks],
             Approvers = posts,
-            People = posts.ToDictionary(p => p, p => (IReadOnlyList<Person>)[.. team.Where(m => m.Roles?.Contains(p) == true)]),
+            People = posts.ToDictionary(p => p, p => Teams.Holding(team, p)),
             Strict = strict,
         };
     }

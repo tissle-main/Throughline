@@ -47,4 +47,21 @@ public class AgentContextTests
     [Fact]
     public void CleanDocumentHasNoProblems() =>
         Assert.Contains("жодної помилки", AgentContext.Problems(TestData.RoomBooking().Diagnostics));
+
+    [Fact]
+    public void TaskContextNamesWhomToAsk()
+    {
+        var doc = TestData.RoomBooking().Document!;
+        doc.Team!.Single(p => p.Name == "Марія Савчук").Github = "maria-po";
+        var text = AgentContext.ForTask(new Chain(doc), "US-08.2")!;
+        Assert.Contains("## Кого питати", text);
+        Assert.Contains("- Власник продукту (@maria-po) — що означає US-08 і її критерії; відкрите рішення DEC-02.", text);
+        Assert.Contains("- Замовник (Оксана Литвин) — DEC-02, якщо власники не згодні.", text);
+        Assert.Contains("доки не вирішить Власник продукту (@maria-po)", text);
+
+        doc.Team = null;
+        var bare = AgentContext.ForTask(new Chain(doc), "US-08.2")!;
+        Assert.Contains("- Власник продукту — що означає US-08", bare);
+        Assert.Contains("Команду (team) не описано", bare);
+    }
 }
