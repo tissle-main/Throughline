@@ -5,7 +5,7 @@ namespace Throughline.Core;
 /// <summary>
 /// What a person or a coding agent needs to do one task, in Markdown: why it exists (the criteria it covers and
 /// the stories they belong to, the requirements it serves), how to tell it is done, what it waits for, the
-/// decisions it depends on, the Definition of Done, the rules of the project and the terms it uses. Only what
+/// decisions it depends on, whom to ask, the Definition of Done, the rules of the project and the terms it uses. Only what
 /// the task touches, so an agent does not have to read the whole document.
 /// </summary>
 public static class AgentContext
@@ -16,6 +16,13 @@ public static class AgentContext
     {
         if (!chain.Tasks.TryGetValue(taskId, out var task)) return null;
         var doc = chain.Document;
+        string Who(string post) => Teams.Who(doc.Team, post);
+        // Whom to ask and about what, by post, in the order met.
+        var ask = new List<(string Post, string About)>();
+        void Ask(string? post, string about)
+        {
+            if (!string.IsNullOrWhiteSpace(post)) ask.Add((post.Trim(), about));
+        }
         var sb = new StringBuilder();
         var texts = new List<string?> { task.Title, task.DoneWhen };
         texts.AddRange(task.Steps ?? []);
@@ -46,7 +53,12 @@ public static class AgentContext
                 sb.AppendLine($"### Історія {story.Id}: {story.Title}");
                 var role = story.As is not null && chain.Roles.TryGetValue(story.As, out var r) ? r.Name : story.As;
                 sb.AppendLine($"Як {role}, я хочу {story.Want}{(story.SoThat is { } why ? $", щоб {why}" : "")}.");
-                if (story.Owner is { } owner) sb.AppendLine($"Власник: {owner} — вирішує, що означає історія.");
+                // A story without an owner is the vision owner's, as in the impact analysis.
+                if ((story.Owner ?? doc.Vision?.Owner) is { } owner)
+                {
+                    sb.AppendLine($"Власник: {Who(owner)} — вирішує, що означає історія.");
+                    Ask(owner, $"що означає {story.Id} і її критерії");
+                }
                 texts.AddRange([story.Want, story.SoThat]);
                 foreach (var a in story.Acceptance ?? [])
                 {
@@ -114,10 +126,24 @@ public static class AgentContext
                 var current = chain.Current(id);
                 if (!chain.Decisions.TryGetValue(current, out var dec)) continue;
                 var replaced = current != id ? $" (замінює {id})" : "";
+                if (dec.IsOpen)
+                {
+                    Ask(dec.Owner, $"відкрите рішення {current}");
+                    Ask(dec.EscalateTo, $"{current}, якщо власники не згодні");
+                }
                 sb.AppendLine(dec.IsOpen
-                    ? $"- **{current}**{replaced} ВІДКРИТЕ: {dec.Question} Варіанти: {string.Join(" · ", dec.Options ?? [])}. Задачу не завершити, доки не вирішить {dec.Owner ?? "власник"}."
+                    ? $"- **{current}**{replaced} ВІДКРИТЕ: {dec.Question} Варіанти: {string.Join(" · ", dec.Options ?? [])}. Задачу не завершити, доки не вирішить {(dec.Owner is { } o ? Who(o) : "власник")}."
                     : $"- **{current}**{replaced} {dec.Question} → **{dec.Choice}**.{(dec.Rationale is { } why ? $" Чому: {Sentence(why)}" : "")}{(dec.Consequences is { } then ? $" Наслідки: {Sentence(then)}" : "")}");
             }
+            sb.AppendLine();
+        }
+
+        if (ask.Count > 0)
+        {
+            sb.AppendLine("## Кого питати");
+            foreach (var g in ask.GroupBy(a => a.Post))
+                sb.AppendLine($"- {Who(g.Key)} — {string.Join("; ", g.Select(a => a.About).Distinct())}.");
+            if (doc.Team is not { Count: > 0 }) sb.AppendLine("Команду (team) не описано: названо лише посади.");
             sb.AppendLine();
         }
 

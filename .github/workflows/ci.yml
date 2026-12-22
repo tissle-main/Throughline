@@ -38,6 +38,8 @@ jobs:
           } | timeout 60 dotnet src/Throughline.Mcp/bin/Release/net10.0/Throughline.Mcp.dll "$DOC" > mcp.out || true
           cat mcp.out
           grep -q 'Closes: US-08.2' mcp.out
+          # JSON escapes Cyrillic: «Кого питати».
+          grep -qF '\u041A\u043E\u0433\u043E \u043F\u0438\u0442\u0430\u0442\u0438' mcp.out
       - name: Аналіз впливу
         if: github.event_name == 'pull_request'
         run: |
