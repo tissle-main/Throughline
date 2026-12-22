@@ -171,7 +171,7 @@ public static class Impact
         if (r.Context.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("**Змінено контекст** (словник, Definition of Done, правила проєкту)");
+            sb.AppendLine("**Змінено контекст** (словник, Definition of Done, правила проєкту, команда)");
             sb.AppendLine();
             foreach (var c in r.Context) sb.AppendLine(Line(c));
         }
