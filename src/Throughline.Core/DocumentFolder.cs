@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Throughline.Core;
 
 /// <summary>
-/// A document kept as a folder (spec: "Зберігання"): project.thrln, requirements.thrln, decisions.thrln,
+/// A document kept as a folder (spec: "Зберігання"): project.thrln, requirements.thrln, decisions.thrln, team.thrln,
 /// one file per story in stories/ and one per task in tasks/. The files are put together into one document and
 /// checked as one; every problem names its file.
 /// </summary>
@@ -13,14 +13,14 @@ public static partial class DocumentFolder
     /// <summary>Every file of a document ends so: one file (roombooking.thrln) or the files of a folder.</summary>
     public const string Extension = ".thrln";
 
-    public const string Project = "project" + Extension, Requirements = "requirements" + Extension, Decisions = "decisions" + Extension;
+    public const string Project = "project" + Extension, Requirements = "requirements" + Extension, Decisions = "decisions" + Extension, Team = "team" + Extension;
     public const string Stories = "stories/", Tasks = "tasks/";
 
-    private static readonly string[] Lists = ["requirements", "decisions", "stories", "tasks"];
+    private static readonly string[] Lists = ["requirements", "decisions", "team", "stories", "tasks"];
 
     /// <summary>The files look like a folder document rather than one file.</summary>
     public static bool IsFolder(IEnumerable<string> paths) =>
-        Normalize(paths.ToList()).Any(p => p is Project or Requirements or Decisions || p.StartsWith(Stories, StringComparison.Ordinal) || p.StartsWith(Tasks, StringComparison.Ordinal));
+        Normalize(paths.ToList()).Any(p => p is Project or Requirements or Decisions or Team || p.StartsWith(Stories, StringComparison.Ordinal) || p.StartsWith(Tasks, StringComparison.Ordinal));
 
     /// <summary>
     /// Paths relative to the folder with "/" as separator. A picked folder brings its own name first
@@ -52,7 +52,7 @@ public static partial class DocumentFolder
         var storyFiles = new List<string>();
         var taskFiles = new List<string>();
         var seenProject = false;
-        string? requirementsFile = null, decisionsFile = null;
+        string? requirementsFile = null, decisionsFile = null, teamFile = null;
 
         foreach (var (path, json) in ordered)
         {
@@ -85,7 +85,7 @@ public static partial class DocumentFolder
                         root[key] = value;
                     }
                     break;
-                case "requirements" or "decisions":
+                case "requirements" or "decisions" or "team":
                     var list = Kind(path)!;
                     foreach (var (key, value) in obj.ToList())
                     {
@@ -97,7 +97,9 @@ public static partial class DocumentFolder
                         obj.Remove(key);
                         root[key] = value;
                     }
-                    if (list == "requirements") requirementsFile = path; else decisionsFile = path;
+                    if (list == "requirements") requirementsFile = path;
+                    else if (list == "decisions") decisionsFile = path;
+                    else teamFile = path;
                     break;
                 case "story" or "task":
                     var stem = path[(path.IndexOf('/') + 1)..];
@@ -110,7 +112,7 @@ public static partial class DocumentFolder
                     break;
                 default:
                     d.Add(new(Severity.Error, "unknown-file",
-                        $"Файл {path} не належить до теки: є лише {Project}, {Requirements}, {Decisions}, {Stories}<ID>{Extension} і {Tasks}<ID>{Extension}.", null, path));
+                        $"Файл {path} не належить до теки: є лише {Project}, {Requirements}, {Decisions}, {Team}, {Stories}<ID>{Extension} і {Tasks}<ID>{Extension}.", null, path));
                     break;
             }
         }
@@ -119,7 +121,7 @@ public static partial class DocumentFolder
         if (tasks.Count > 0) root["tasks"] = tasks;
 
         var result = d.HasErrors ? new LoadResult(null, null, d) : DocumentLoader.Finish(DocumentJson.Parse(root.ToJsonString(), d), d);
-        d.AssignFiles(p => FileOf(p, storyFiles, taskFiles, requirementsFile, decisionsFile));
+        d.AssignFiles(p => FileOf(p, storyFiles, taskFiles, requirementsFile, decisionsFile, teamFile));
         return result;
     }
 
@@ -128,6 +130,7 @@ public static partial class DocumentFolder
         Project => "project",
         Requirements => "requirements",
         Decisions => "decisions",
+        Team => "team",
         _ when Element(path, Stories) => "story",
         _ when Element(path, Tasks) => "task",
         _ => null,
@@ -140,10 +143,10 @@ public static partial class DocumentFolder
     /// <summary>The file is part of a document: its name ends with <see cref="Extension"/>.</summary>
     public static bool IsDocumentFile(string path) => path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase);
 
-    [GeneratedRegex(@"^(?:\$\.)?(stories|tasks|requirements|decisions)\b(?:\[(\d+)\])?")]
+    [GeneratedRegex(@"^(?:\$\.)?(stories|tasks|requirements|decisions|team)\b(?:\[(\d+)\])?")]
     private static partial Regex ListPath();
 
-    private static string FileOf(string? path, List<string> stories, List<string> tasks, string? requirements, string? decisions)
+    private static string FileOf(string? path, List<string> stories, List<string> tasks, string? requirements, string? decisions, string? team)
     {
         if (path is null || ListPath().Match(path) is not { Success: true } m) return Project;
         var index = m.Groups[2].Success ? int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) : -1;
@@ -153,6 +156,7 @@ public static partial class DocumentFolder
             "tasks" when index >= 0 && index < tasks.Count => tasks[index],
             "requirements" => requirements ?? Project,
             "decisions" => decisions ?? Project,
+            "team" => team ?? Project,
             _ => Project,
         };
     }

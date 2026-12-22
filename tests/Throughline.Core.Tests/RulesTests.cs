@@ -329,4 +329,45 @@ public class RulesTests
         Assert.Contains("required", Errors(Load(Vision, Story, Task, "conventions: [{ id: RULE-1 }]")));
         Assert.Contains("duplicate-id", Errors(Load(Vision, Story, Task, "conventions: [{ id: RULE-1, text: А }, { id: RULE-1, text: Б }]")));
     }
+
+    private const string Owned = """
+        decisions:
+          - { id: DEC-1, question: Питання, owner: Власник продукту, escalate_to: Замовник }
+        """;
+
+    [Fact]
+    public void WithoutATeamOwnersArePlainText()
+    {
+        var r = Load(Vision, Story.Replace("goals: [G-1]", "goals: [G-1]\n    decisions: [DEC-1]"), Task, Owned);
+        Assert.DoesNotContain("unknown-owner", Warnings(r));
+    }
+
+    [Fact]
+    public void OwnersNamePostsSomeoneInTheTeamHolds()
+    {
+        const string team = """
+            team:
+              - { name: Олена, github: olena-k, roles: [Власник продукту] }
+            """;
+        var r = Load(Vision, Story.Replace("goals: [G-1]", "goals: [G-1]\n    decisions: [DEC-1]"), Task, Owned, team);
+        var w = Assert.Single(r.Diagnostics.Warnings, x => x.Code == "unknown-owner");
+        Assert.Equal("decisions[0].escalate_to", w.Path);
+        Assert.Contains("Замовник", w.Message);
+    }
+
+    [Fact]
+    public void TeamNeedsNamesPostsAndRealLogins()
+    {
+        const string team = """
+            team:
+              - { github: "@olena", roles: [Власник продукту] }
+              - { name: Андрій, github: andrii-m }
+              - { name: Андрій 2, github: Andrii-M, roles: [Розробник] }
+              - { name: Ірина, roles: [Замовник] }
+            """;
+        var errors = Errors(Load(Vision, Story, Task, team)).ToList();
+        Assert.Equal(2, errors.Count(c => c == "required"));
+        Assert.Contains("bad-login", errors);
+        Assert.Contains("duplicate-person", errors);
+    }
 }
