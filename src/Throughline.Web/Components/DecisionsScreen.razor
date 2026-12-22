@@ -148,6 +148,7 @@
     [Parameter, EditorRequired] public Chain Chain { get; set; } = default!;
     [Parameter, EditorRequired] public ThroughlineDocument Doc { get; set; } = default!;
     [Parameter] public ProjectState? State { get; set; }
+    [Parameter] public Person? Me { get; set; }
     /// <summary>The selected element's key; a decision ("dec:DEC-02") is shown here, anything else in the side panel.</summary>
     [Parameter] public string? Selected { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
@@ -157,6 +158,7 @@
     private List<string> owners = [];
     private Overview overview = default!;
     private string owner = "";
+    private string? ownerFor;
     private string show = "open";
     private Decision? current;
 
@@ -178,6 +180,12 @@
         overview = Overview.Compute(Chain, State);
         all = [.. Chain.Decisions.Values.OrderByDescending(IsOpen).ThenByDescending(d => Held(d.Id!)).ThenBy(d => d.Id, StringComparer.Ordinal)];
         owners = [.. all.Select(d => d.Owner).Where(o => !string.IsNullOrWhiteSpace(o)).Select(o => o!).Distinct().Order(StringComparer.Ordinal)];
+        // Whoever uses the site starts from the decisions of their own post; another person, another start.
+        if (Me?.Name != ownerFor)
+        {
+            ownerFor = Me?.Name;
+            owner = (Me?.Roles ?? []).FirstOrDefault(owners.Contains) ?? "";
+        }
         // A story or task opened from here shows in the side panel; the decision stays on screen.
         var id = Selected is { } s && View.Split(s) is ("dec", var x) ? x : formFor;
         current = id is not null && Chain.Decisions.TryGetValue(id, out var d) ? d : Listed.FirstOrDefault() ?? all.FirstOrDefault();

@@ -33,6 +33,58 @@
         {
             <a class="mut small" href="@proposal.Url" target="_blank" rel="noopener">PR #@proposal.Number</a>
         }
+        @if (Doc?.Team is { Count: > 0 } team)
+        {
+            <div class="menu-wrap">
+                <button class="btn ghost menu-btn" aria-haspopup="menu" aria-expanded="@(menu == MeMenu ? "true" : "false")" @onclick="() => Toggle(MeMenu)"
+                        title="Хто ви в команді: ваші питання й ваш екран">
+                    <span class="menu-src">@(me?.Name ?? "Хто ви?")</span>
+                    @if (Mine is { Count: > 0 } mine) { <span class="me-count" aria-label="@($"питань: {mine.Count}")">@mine.Count</span> }
+                    <span aria-hidden="true">▾</span>
+                </button>
+                @if (menu == MeMenu)
+                {
+                    <div class="menu right me-menu" role="menu">
+                        @if (Mine is { } box)
+                        {
+                            <div class="me-head">Мої питання</div>
+                            @if (box.Count == 0) { <p class="mut small me-none">Нічого не чекає на вашу відповідь.</p> }
+                            @foreach (var q in box.Decisions)
+                            {
+                                var d = chain!.Decisions[q.Decision];
+                                <button role="menuitem" @onclick="() => { menu = null; OpenDecision(q.Decision); }">
+                                    <b>@(d.Question ?? q.Decision)</b>
+                                    <span>@q.Decision · @(q.Escalated ? "вирішуєте як " + d.EscalateTo : "ви власник")@(q.Held > 0 ? $" · чекає {q.Held} {Svg.Plural(q.Held, "задача", "задачі", "задач")}" : "")</span>
+                                </button>
+                            }
+                            @foreach (var s in box.Suspect)
+                            {
+                                <button role="menuitem" @onclick="() => { menu = null; Go(new View(tab, s.Key)); }">
+                                    <b>@s.Story: зроблену задачу @s.Task треба переглянути</b>
+                                    <span>змінено @View.Split(s.Key).Id після того, як її зробили</span>
+                                </button>
+                            }
+                            <button role="menuitem" @onclick="() => { menu = null; Go(Home(box)); }">
+                                <b>Мій екран: @View.TabName(HomeTab(box))</b><span>@string.Join(", ", box.Person.Roles ?? [])</span>
+                            </button>
+                            <hr />
+                        }
+                        <div class="me-head">Хто ви?</div>
+                        @foreach (var p in team.Where(p => !string.IsNullOrWhiteSpace(p.Name)))
+                        {
+                            <button role="menuitem" aria-current="@(p.Name == me?.Name ? "page" : null)" @onclick="() => ChooseMe(p)">
+                                <b>@p.Name</b><span>@string.Join(", ", p.Roles ?? [])@(string.IsNullOrWhiteSpace(p.Github) ? "" : " · @" + p.Github)</span>
+                            </button>
+                        }
+                        @if (me is not null)
+                        {
+                            <hr />
+                            <button role="menuitem" @onclick="() => ChooseMe(null)">Не вказувати</button>
+                        }
+                    </div>
+                }
+            </div>
+        }
         <div class="menu-wrap">
             <button class="btn ghost menu-btn" aria-haspopup="menu" aria-expanded="@(menu == SourceMenu ? "true" : "false")" @onclick="() => Toggle(SourceMenu)"
                     title="Звідки документ і куди його зберегти">
@@ -147,7 +199,7 @@
             }
             else if (chain is not null && doc is not null && tab == View.DecisionsTab)
             {
-                <DecisionsScreen Chain="chain" Doc="doc" State="state" Selected="@node" OnSelect="SelectKey" OnChanged="Changed" />
+                <DecisionsScreen Chain="chain" Doc="doc" State="state" Me="me" Selected="@node" OnSelect="SelectKey" OnChanged="Changed" />
             }
             else if (chain is not null && tab == View.TasksTab)
             {
@@ -159,7 +211,7 @@
             }
             else if (chain is not null && tab == View.ClientTab)
             {
-                <ClientScreen Chain="chain" State="state" OnSelect="SelectKey" OnDecision="OpenDecision" />
+                <ClientScreen Chain="chain" State="state" Me="me" OnSelect="SelectKey" OnDecision="OpenDecision" />
             }
             else if (chain is not null)
             {
@@ -256,6 +308,8 @@
             await LoadCiState();
         }
         else await SaveLink();
+        await RestoreMe();
+        StateHasChanged();
         await ReturnFromGitHub();
     }
 
@@ -286,7 +340,11 @@
         dialogMessage = failed;
         dialog = source is not null && pending.Count > 0 ? GitHubDialog.ProposeMode : GitHubDialog.OpenMode;
         StateHasChanged();
-        if (failed is null) await LoadCiState();
+        if (failed is null)
+        {
+            await LoadCiState();
+            if (me is null) await RestoreMe();
+        }
     }
 
     private async Task Opened((RepositoryDocument Document, bool CanPush) opened)
@@ -300,6 +358,7 @@
         Show([.. opened.Document.Files.Select(f => new FileText(f.Path, f.Text))], $"{opened.Document.Repository} · {opened.Document.Branch}");
         await SaveLink();
         await LoadCiState();
+        if (me is null) await RestoreMe();
     }
 
     // What the last CI run of the branch said about the work (throughline state, throughline tests), for a document from GitHub.
@@ -450,6 +509,8 @@
         trail.Reset(new View(tab));
         if (save) SaveDraft();
         Recount();
+        // The same person in another document, by name; the team may not have them.
+        me = meName is null ? null : doc?.Team?.FirstOrDefault(p => p.Name == meName);
         // A new document starts a new path; the old ids mean nothing in it.
         if (!keepUrl) Go(new View(tab), replace: true);
     }
@@ -601,7 +662,7 @@
     }
 
     // The open menu of the header, if any.
-    private const string SourceMenu = "source", ToolsMenu = "tools";
+    private const string SourceMenu = "source", ToolsMenu = "tools", MeMenu = "me";
     private string? menu;
 
     private void Toggle(string which) => menu = menu == which ? null : which;
@@ -615,6 +676,45 @@
 
     private static string RepositoryUrl(RepositoryDocument d) =>
         $"https://github.com/{d.Repository}/tree/{Uri.EscapeDataString(d.Branch).Replace("%2F", "/")}{(d.Folder.Length == 0 ? "" : "/" + d.Folder)}";
+
+    // Who uses the site, from the team (spec: «Команда»): kept in this browser by name, or found by the GitHub login.
+    private const string MeKey = "throughline.me";
+    private Person? me;
+    private string? meName;
+    private Inbox? Mine => me is not null && chain is not null ? Inbox.For(chain, me, state) : null;
+
+    /// <summary>The screen for a person: whoever only decides escalations reads the client's, owners answer decisions or look over the project, the rest do tasks.</summary>
+    /// <summary>The person's screen, on the first question they answer when that screen is the decisions.</summary>
+    private static View Home(Inbox box) =>
+        HomeTab(box) is var t && t == View.DecisionsTab && box.Decisions.FirstOrDefault(d => !d.Escalated) is { } first ? new View(t, $"dec:{first.Decision}") : new View(t);
+
+    private static string HomeTab(Inbox box) =>
+        box.OnlyEscalations ? View.ClientTab
+        : box.Owns ? (box.Decisions.Count > 0 ? View.DecisionsTab : View.OverviewTab)
+        : View.TasksTab;
+
+    private async Task ChooseMe(Person? person)
+    {
+        menu = null;
+        (me, meName) = (person, person?.Name);
+        if (meName is null) await JS.InvokeVoidAsync("localStorage.removeItem", MeKey);
+        else await JS.InvokeVoidAsync("localStorage.setItem", MeKey, meName);
+        if (Mine is { } box) Go(Home(box));
+    }
+
+    /// <summary>Who this browser said it is; else the person of the team with the signed-in GitHub login. A link to a screen wins over the person's own.</summary>
+    private async Task RestoreMe()
+    {
+        meName = await JS.InvokeAsync<string?>("localStorage.getItem", MeKey);
+        me = meName is null ? null : Doc?.Team?.FirstOrDefault(p => p.Name == meName);
+        if (me is null && GitHub.SignedIn && Doc is { Team.Count: > 0 } d)
+        {
+            try { me = Inbox.Find(d, (await GitHub.Me()).Login); }
+            catch (Exception e) when (e is HttpRequestException or GitHubException) { }
+        }
+        if (Mine is { } box && Query(Nav.Uri).GetValueOrDefault("tab") is null && tab == View.OverviewTab && node is null)
+            Go(Home(box), replace: true);
+    }
 
     private async Task SignOut()
     {

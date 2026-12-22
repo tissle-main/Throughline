@@ -105,6 +105,7 @@
 @code {
     [Parameter, EditorRequired] public Chain Chain { get; set; } = default!;
     [Parameter] public ProjectState? State { get; set; }
+    [Parameter] public Person? Me { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
     [Parameter] public EventCallback<string> OnDecision { get; set; }
 
@@ -112,6 +113,7 @@
     private ClientBrief brief = default!;
     private string? person;
     private string peopleKey = "";
+    private string? meFirst;
 
     private Vision? Vision => Chain.Document.Vision;
 
@@ -120,7 +122,9 @@
         brief = ClientBrief.Compute(Chain, State);
         // Another document asks other people: start again from whom it asks first.
         var key = string.Join("\n", brief.People);
-        if (key != peopleKey) (peopleKey, person) = (key, brief.Person);
+        // The person using the site sees their own questions first, if they are asked anything.
+        var mine = (Me?.Roles ?? []).FirstOrDefault(brief.People.Contains);
+        if (key != peopleKey || (mine is not null && mine != meFirst)) (peopleKey, person, meFirst) = (key, mine ?? brief.Person, mine);
     }
 
     private List<ClientQuestion> Asked => [.. brief.For(person == Everyone ? null : person)];

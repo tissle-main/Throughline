@@ -455,3 +455,7 @@ button.c:hover{outline:2px solid var(--act);outline-offset:1px}
 .menu span{font-size:12px;color:var(--mut)}
 .menu hr{border:0;border-top:1px solid var(--rule);margin:4px 2px}
 @media(max-width:1100px){.tabs{display:none}.tabs-small{display:block}}
+.me-count{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--act);color:var(--bg);font-size:11px;font-weight:600;line-height:18px;text-align:center}
+.me-menu{max-width:380px;max-height:70vh;overflow:auto}
+.me-head{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 10px 2px}
+.me-none{padding:4px 10px;margin:0}

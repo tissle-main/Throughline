@@ -25,7 +25,9 @@ public class ClientBriefTests
     [Fact]
     public void WithoutEscalationTheProductOwnerIsAskedFirst()
     {
-        var chain = new Chain(Doc());
+        var doc = Doc();
+        foreach (var d in doc.Decisions!) d.EscalateTo = null;
+        var chain = new Chain(doc);
         var brief = ClientBrief.Compute(chain);
         Assert.Equal(chain.Document.Vision!.Owner, brief.Person);
         Assert.Equal(brief.Person, brief.People[0]);
@@ -37,6 +39,7 @@ public class ClientBriefTests
     public void WhoeverDecidesEscalationsIsAskedFirstAndSeesThoseQuestions()
     {
         var doc = Doc();
+        foreach (var d in doc.Decisions!) d.EscalateTo = null;
         doc.Decisions!.Single(d => d.Id == "DEC-03").EscalateTo = "Замовник";
         var brief = ClientBrief.Compute(new Chain(doc));
         Assert.Equal("Замовник", brief.Person);
