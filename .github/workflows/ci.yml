@@ -25,6 +25,8 @@ jobs:
       - run: dotnet test Throughline.slnx --no-build -c Release --logger "console;verbosity=normal" --logger trx --results-directory TestResults
       - name: Перевірка документа
         run: dotnet run --project src/Throughline.Cli -c Release --no-build -- check "$DOC"
+      - name: CODEOWNERS відповідає документу
+        run: dotnet run --project src/Throughline.Cli -c Release --no-build -- codeowners "$DOC" --check
       - name: MCP-сервер відповідає
         run: |
           {

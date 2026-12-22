@@ -60,6 +60,7 @@ dotnet run --project src/Throughline.Web
 dotnet run --project src/Throughline.Cli -- check samples/roombooking
 dotnet run --project src/Throughline.Cli -- impact <тека base> samples/roombooking
 dotnet run --project src/Throughline.Cli -- state samples/roombooking throughline.state.json
+dotnet run --project src/Throughline.Cli -- codeowners samples/roombooking   # .github/CODEOWNERS з графа
 ```
 
 ### MCP для coding-агентів
@@ -83,7 +84,7 @@ dotnet run --project src/Throughline.Cli -- state samples/roombooking throughlin
 
 Стан і тести на сайті: покладіть `throughline.state.json` і `throughline.tests.json` (артефакт `throughline-state` з CI або результат `throughline state`) у теку документа й відкрийте її — огляд і задачі покажуть зроблені задачі, задачі в роботі й підозрілі зв'язки, а бічна панель критерію — його тести. Документ, відкритий з GitHub, бере їх сам — з останнього запуску CI своєї гілки (меню документа → «Оновити стан з CI»).
 
-CI на кожен PR перевіряє документ і веде в PR один коментар, що оновлюється на кожен пуш: аналіз впливу й хто погоджує, задачі PR і що з ними не так (`Closes:` неіснуючої задачі, задача раніше за ті, на які чекає, відкрите рішення, критерій без тестів), стан робіт після злиття й тести.
+CI на кожен PR перевіряє документ і веде в PR один коментар, що оновлюється на кожен пуш: аналіз впливу й хто погоджує, задачі PR і що з ними не так (`Closes:` неіснуючої задачі, задача раніше за ті, на які чекає, відкрите рішення, критерій без тестів), стан робіт після злиття й тести. Ще CI перевіряє, що `.github/CODEOWNERS` відповідає документу: `throughline codeowners` складає його з графа — тека документа за власником бачення, рішення за їхніми власниками, історія за своїм власником, задачі без погодження; людей і логіни бере з `team.thrln`. Щоб GitHub справді вимагав погодження, увімкніть у захисті гілки «Require review from Code Owners».
 
 Потрібен .NET 10 SDK.
 
