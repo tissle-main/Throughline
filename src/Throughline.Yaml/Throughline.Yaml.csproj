@@ -3,7 +3,7 @@
     <RootNamespace>Throughline.Yaml</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Throughline.Core\Throughline.Core.csproj" />
