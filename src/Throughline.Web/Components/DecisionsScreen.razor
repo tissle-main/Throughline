@@ -90,7 +90,7 @@
                                 <div>
                                     <div class="mut small">Погоджують</div>
                                     @if (p.Approvers.Count == 0) { <span class="mut">—</span> }
-                                    @foreach (var a in p.Approvers) { <div>@a</div> }
+                                    @foreach (var a in p.Approvers) { <div>@p.Who(a)</div> }
                                 </div>
                             </div>
                         </div>
