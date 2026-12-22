@@ -34,6 +34,18 @@ public sealed class ImpactReport
     /// <summary>Who approves: owners of the stories and decisions touched, and the vision owner for the strictest changes.</summary>
     public required IReadOnlyList<string> Approvers { get; init; }
 
+    /// <summary>
+    /// The people who hold each post in <see cref="Approvers"/>, from the team of the new version (spec: «Команда»);
+    /// a post nobody holds, or every post when there is no team, has none.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<Person>> People { get; init; } = new Dictionary<string, IReadOnlyList<Person>>();
+
+    /// <summary>A post with the people who hold it: «Власник продукту (@maria-po, Ірина Бондар)» — a login mentions the person on GitHub.</summary>
+    public string Who(string post) =>
+        People.TryGetValue(post, out var people) && people.Count > 0
+            ? $"{post} ({string.Join(", ", people.Select(p => string.IsNullOrWhiteSpace(p.Github) ? p.Name : "@" + p.Github.Trim()))})"
+            : post;
+
     /// <summary>The vision, a goal, a quality requirement or a promise to someone outside changed.</summary>
     public required bool Strict { get; init; }
 
@@ -121,6 +133,8 @@ public static class Impact
         approvers.AddRange(decisionOwners);
         if (strict) approvers.Add(after.Vision?.Owner ?? before.Vision?.Owner ?? "Власник бачення");
 
+        var posts = approvers.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!).Distinct().ToList();
+        var team = after.Team ?? before.Team ?? [];
         return new ImpactReport
         {
             Intent = intent,
@@ -128,7 +142,8 @@ public static class Impact
             Context = context,
             Stories = [.. stories],
             Tasks = [.. tasks],
-            Approvers = [.. approvers.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!).Distinct()],
+            Approvers = posts,
+            People = posts.ToDictionary(p => p, p => (IReadOnlyList<Person>)[.. team.Where(m => m.Roles?.Contains(p) == true)]),
             Strict = strict,
         };
     }
@@ -155,7 +170,7 @@ public static class Impact
             sb.AppendLine($"**Зачеплено:** {Count(r.Stories.Count, "історія", "історії", "історій")} ({List(r.Stories)}), " +
                           $"{Count(r.Tasks.Count, "задача", "задачі", "задач")} ({List(r.Tasks)}).");
             sb.AppendLine();
-            sb.AppendLine($"**Погоджують:** {List(r.Approvers)}.");
+            sb.AppendLine($"**Погоджують:** {List([.. r.Approvers.Select(r.Who)])}.");
             if (r.Strict) sb.AppendLine("Зміна зачіпає бачення, ціль, вимогу якості чи обіцянку назовні — потрібне й погодження власника бачення.");
             sb.AppendLine();
             sb.AppendLine("Зміна, що зачіпає лише ще не почату роботу, вноситься одразу; редакційну правку (`Editorial:`) погоджує лише власник зміненого елемента.");

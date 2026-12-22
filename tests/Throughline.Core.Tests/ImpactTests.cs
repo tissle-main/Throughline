@@ -113,4 +113,23 @@ public class ImpactTests
         Assert.Equal(["person:Тарас Гнатюк", "person:Нова людина"], r.Context.Select(c => c.Key));
         Assert.Contains("у команді Нова людина: Розробник", Impact.ToMarkdown(r));
     }
+
+    [Fact]
+    public void ApproversNameThePeopleWhoHoldThePost()
+    {
+        var after = Doc();
+        var owner = after.Vision!.Owner!;
+        after.Team = [new() { Name = "Марія", Github = "maria-po", Roles = [owner] }, new() { Name = "Ірина", Roles = [owner] }];
+        after.Requirements!.Single(r => r.Id == "NFR-001").Target = "інша ціль";
+        var before = Doc();
+        before.Team = after.Team;
+
+        var r = Impact.Compare(before, after);
+        Assert.Equal($"{owner} (@maria-po, Ірина)", r.Who(owner));
+        Assert.Contains($"**Погоджують:** {owner} (@maria-po, Ірина)", Impact.ToMarkdown(r));
+
+        after.Team = null;
+        before.Team = null;
+        Assert.Equal(owner, Impact.Compare(before, after).Who(owner));
+    }
 }
