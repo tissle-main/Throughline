@@ -562,6 +562,40 @@
         }
       },
       "uniqueItems": true
+    },
+    "team": {
+      "type": "array",
+      "description": "Хто є хто: люди проєкту, їхні логіни на GitHub і посади. owner і escalate_to називають посаду, а не людину.",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "roles"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "github": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$",
+            "description": "Логін на GitHub."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true,
+            "minItems": 1,
+            "description": "Посади в команді — ті самі слова, що в owner і escalate_to."
+          }
+        }
+      },
+      "uniqueItems": true
     }
   },
   "$defs": {

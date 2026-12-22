@@ -11,6 +11,10 @@ public static partial class Validator
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]*$")]
     private static partial Regex IdPattern();
 
+    /// <summary>A GitHub login: letters, digits and single hyphens between them, at most 39 characters.</summary>
+    [GeneratedRegex("^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")]
+    private static partial Regex LoginPattern();
+
     /// <summary>More criteria or goals than this makes a story worth splitting.</summary>
     public const int MaxCriteria = 8, MaxGoals = 2;
 
@@ -105,6 +109,7 @@ public static partial class Validator
 
         Order(doc, d);
         Replacements(doc, decisions, d);
+        Team(doc, d);
 
         if (d.HasErrors) return;
         Gaps(new Chain(doc), d);
@@ -188,6 +193,43 @@ public static partial class Validator
                 }
                 id = next;
             }
+        }
+    }
+
+    /// <summary>
+    /// The team: every person has a name and a post, logins are GitHub's and belong to one person each, and every
+    /// owner names a post someone in the team holds. Without a team, owners stay plain text and nothing is checked.
+    /// </summary>
+    private static void Team(ThroughlineDocument doc, Diagnostics d)
+    {
+        if (doc.Team is not { Count: > 0 } team) return;
+        var logins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (p, i) in team.Select((p, i) => (p, i)))
+        {
+            var path = $"team[{i}]";
+            if (string.IsNullOrWhiteSpace(p.Name)) d.Error("required", "Потрібне ім'я (name).", path + ".name");
+            if (p.Roles is not { Count: > 0 } || p.Roles.Any(string.IsNullOrWhiteSpace))
+                d.Error("required", $"У {p.Name ?? "людини"} має бути хоча б одна посада (roles).", path + ".roles");
+            CheckDistinct(p.Roles, path + ".roles", d);
+            if (p.Github is not { } login) continue;
+            if (!LoginPattern().IsMatch(login))
+                d.Error("bad-login", $"«{login}» — не логін GitHub: латиниця, цифри й дефіси між ними, до 39 символів, без «@».", path + ".github");
+            else if (!logins.TryAdd(login, p.Name ?? login))
+                d.Error("duplicate-person", $"Логін {login} уже має {logins[login]}.", path + ".github");
+        }
+
+        var posts = team.SelectMany(p => p.Roles ?? []).Where(r => !string.IsNullOrWhiteSpace(r)).ToHashSet(StringComparer.Ordinal);
+        void Owner(string? post, string path)
+        {
+            if (!string.IsNullOrWhiteSpace(post) && !posts.Contains(post))
+                d.Warning("unknown-owner", $"Посади «{post}» немає ні в кого в команді (team): незрозуміло, хто погоджує.", path);
+        }
+        Owner(doc.Vision?.Owner, "vision.owner");
+        foreach (var (s, i) in (doc.Stories ?? []).Select((s, i) => (s, i))) Owner(s.Owner, $"stories[{i}].owner");
+        foreach (var (x, i) in (doc.Decisions ?? []).Select((x, i) => (x, i)))
+        {
+            Owner(x.Owner, $"decisions[{i}].owner");
+            Owner(x.EscalateTo, $"decisions[{i}].escalate_to");
         }
     }
 

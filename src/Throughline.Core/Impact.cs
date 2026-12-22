@@ -22,7 +22,7 @@ public sealed class ImpactReport
     /// <summary>Changes to tasks: how the work is done.</summary>
     public required IReadOnlyList<Change> Work { get; init; }
 
-    /// <summary>Changes to context nothing refers to: glossary, rules of the project, Definition of Done.</summary>
+    /// <summary>Changes to context nothing refers to: glossary, rules of the project, Definition of Done, the team.</summary>
     public required IReadOnlyList<Change> Context { get; init; }
 
     /// <summary>Stories whose meaning the change touches, in either version.</summary>
@@ -68,6 +68,7 @@ public static class Impact
         Diff(before.Glossary, after.Glossary, t => t.Term, t => t.Means, "term", context);
         Diff(before.DefinitionOfDone, after.DefinitionOfDone, x => x.Id, x => x.Text, "dod", context);
         Diff(before.Conventions, after.Conventions, x => x.Id, x => x.Text, "rule", context);
+        Diff(before.Team, after.Team, p => p.Name, p => string.Join(", ", p.Roles ?? []), "person", context);
 
         var stories = new SortedSet<string>(StringComparer.Ordinal);
         var tasks = new SortedSet<string>(StringComparer.Ordinal);
@@ -194,6 +195,7 @@ public static class Impact
             "term" => $"термін «{id}»",
             "dod" => $"пункт DoD {id}",
             "rule" => $"правило {id}",
+            "person" => $"у команді {id}",
             _ => c.Key,
         };
         var verb = c.Kind switch { ChangeKind.Added => "додано", ChangeKind.Removed => "вилучено", _ => "змінено" };

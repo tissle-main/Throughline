@@ -99,4 +99,18 @@ public class ImpactTests
         foreach (var w in new Chain(before).WaitingFor("DEC-02")) Assert.Contains(w, r.Tasks.Concat(r.Stories));
         Assert.Contains(dec.Owner!, r.Approvers);
     }
+
+    [Fact]
+    public void TeamChangesAreContextAndTouchNoWork()
+    {
+        var after = Doc();
+        after.Team!.Single(p => p.Name == "Тарас Гнатюк").Github = "taras-h";
+        after.Team!.Add(new Person { Name = "Нова людина", Roles = ["Розробник"] });
+
+        var r = Impact.Compare(Doc(), after);
+        Assert.Empty(r.Intent);
+        Assert.Empty(r.Stories);
+        Assert.Equal(["person:Тарас Гнатюк", "person:Нова людина"], r.Context.Select(c => c.Key));
+        Assert.Contains("у команді Нова людина: Розробник", Impact.ToMarkdown(r));
+    }
 }
