@@ -11,7 +11,7 @@ namespace Throughline.Core;
 /// </summary>
 /// <param name="Commit">Commit id, for the report.</param>
 /// <param name="Document">The document after this step, if the step changed it; null if it did not.</param>
-/// <param name="Closes">Tasks the step finished: "Closes: T-12" lines and the branch of a merged PR.</param>
+/// <param name="Closes">Tasks and stories the step finished: "Closes: T-12" lines and the branch of a merged PR.</param>
 /// <param name="Reviewed">"Reviewed: T-12": the owner confirmed finished work still matches what changed.</param>
 /// <param name="Editorial">"Editorial: US-08/AC-2": the wording changed, the meaning did not.</param>
 /// <param name="Merged">The branch merged by this step, if any.</param>
@@ -38,7 +38,19 @@ public sealed record WorkStatus(string State, string? Commit);
 
 public sealed record CriterionStatus(bool Done, IReadOnlyList<string> Waiting);
 
-public sealed record StoryStatus(bool Done, int CriteriaDone, int Criteria);
+/// <summary>The states of a story, in order (spec: «Стан»).</summary>
+public static class StoryState
+{
+    public const string Waiting = "waiting", Ready = "ready", InProgress = "in-progress", Check = "check", Accepted = "accepted";
+}
+
+/// <param name="State">One of <see cref="StoryState"/>.</param>
+/// <param name="CriteriaDone">Criteria closed: every task that covers them is done.</param>
+public sealed record StoryStatus(string State, int CriteriaDone, int Criteria)
+{
+    [JsonIgnore]
+    public bool Accepted => State == StoryState.Accepted;
+}
 
 /// <summary>
 /// The state of the work, computed from history and never written into the document: which tasks are done or
@@ -53,7 +65,7 @@ public sealed partial class ProjectState
     public required SortedDictionary<string, CriterionStatus> Criteria { get; init; }
     public required SortedDictionary<string, StoryStatus> Stories { get; init; }
     public required IReadOnlyList<SuspectLink> Suspect { get; init; }
-    /// <summary>Tasks not started yet that can start now: everything they wait for is done, no open decision.</summary>
+    /// <summary>Tasks not started yet that can start now: their story can start and waits for no open decision.</summary>
     public required IReadOnlyList<string> Ready { get; init; }
 
     /// <summary>Where git does not follow the plan: merges that finish no task, "Closes:" for a task that does not exist.</summary>
@@ -65,10 +77,16 @@ public sealed partial class ProjectState
     /// <param name="now">The document as it is now.</param>
     /// <param name="history">Steps of the main branch, oldest first.</param>
     /// <param name="branches">Branches that exist now; a branch named after a task that is not done means work in progress.</param>
-    public static ProjectState Compute(ThroughlineDocument now, IReadOnlyList<HistoryStep> history, IEnumerable<string> branches)
+    /// <param name="storyBranches">
+    /// What the branches of stories not merged yet finished: "Closes:" lines and merged task branches of their
+    /// commits. A task merged into the branch of its story is done before the story reaches the main branch.
+    /// </param>
+    public static ProjectState Compute(ThroughlineDocument now, IReadOnlyList<HistoryStep> history, IEnumerable<string> branches,
+        IEnumerable<string>? storyBranches = null)
     {
         var chain = new Chain(now);
         var done = new Dictionary<string, string>();            // task → commit that finished it
+        var accepted = new Dictionary<string, string>();        // story → commit that merged it
         var suspect = new List<SuspectLink>();
         var drift = new List<string>();
         ThroughlineDocument? current = null;
@@ -82,12 +100,17 @@ public sealed partial class ProjectState
                 current = next;
             }
 
-            var known = new Chain(current ?? now).Tasks;
+            var known = new Chain(current ?? now);
             foreach (var id in step.Closes.Distinct())
             {
-                if (!known.ContainsKey(id) && !chain.Tasks.ContainsKey(id))
+                if (known.Stories.ContainsKey(id) || chain.Stories.ContainsKey(id))
                 {
-                    drift.Add($"{Short(step.Commit)}: «Closes: {id}» — такої задачі немає.");
+                    accepted[id] = step.Commit;
+                    continue;
+                }
+                if (!known.Tasks.ContainsKey(id) && !chain.Tasks.ContainsKey(id))
+                {
+                    drift.Add($"{Short(step.Commit)}: «Closes: {id}» — такої задачі чи історії немає.");
                     continue;
                 }
                 done[id] = step.Commit;
@@ -99,14 +122,20 @@ public sealed partial class ProjectState
             }
             foreach (var id in step.Reviewed) suspect.RemoveAll(s => s.Task == id);
             if (step.Merged is not null && step.Closes.Count == 0)
-                drift.Add($"{Short(step.Commit)}: злито гілку {step.Merged}, але вона не закриває жодної задачі (немає «Closes:»).");
+                drift.Add($"{Short(step.Commit)}: злито гілку {step.Merged}, але вона не закриває жодної задачі чи історії (немає «Closes:»).");
         }
+        // Tasks merged into the branch of a story that is still open.
+        foreach (var id in storyBranches ?? [])
+            if (chain.Tasks.ContainsKey(id)) done.TryAdd(id, "");
+        // An accepted story brought its tasks with it, even when no line names them.
+        foreach (var t in chain.Tasks.Values)
+            if (t.Story is { } sid && accepted.TryGetValue(sid, out var by)) done.TryAdd(t.Id!, by);
 
         var tasks = new SortedDictionary<string, WorkStatus>(StringComparer.Ordinal);
         var branchList = branches.ToList();
         foreach (var id in chain.Tasks.Keys)
         {
-            if (done.TryGetValue(id, out var commit)) tasks[id] = new(TaskState.Done, commit);
+            if (done.TryGetValue(id, out var commit)) tasks[id] = new(TaskState.Done, commit.Length > 0 ? commit : null);
             else if (branchList.Any(b => BranchOf(b, id))) tasks[id] = new(TaskState.InProgress, null);
             else tasks[id] = new(TaskState.NotStarted, null);
         }
@@ -122,12 +151,20 @@ public sealed partial class ProjectState
         }
 
         var stories = new SortedDictionary<string, StoryStatus>(StringComparer.Ordinal);
+        var acceptedSet = accepted.Keys.ToHashSet();
         foreach (var s in now.Stories ?? [])
         {
             if (s.Id is null) continue;
             var keys = (s.Acceptance ?? []).Select(a => Chain.Key(s.Id, a.Id)).ToList();
             var n = keys.Count(k => criteria.TryGetValue(k, out var c) && c.Done);
-            stories[s.Id] = new(keys.Count > 0 && n == keys.Count, n, keys.Count);
+            var own = chain.TasksOf(s).Select(t => tasks[t.Id!].State).ToList();
+            var state =
+                acceptedSet.Contains(s.Id) ? StoryState.Accepted
+                : keys.Count > 0 && n == keys.Count && chain.OpenDecisions(s.Decisions).Count == 0 ? StoryState.Check
+                : own.Any(x => x != TaskState.NotStarted) ? StoryState.InProgress
+                : chain.Schedule?.CanStart(s.Id, acceptedSet) != false ? StoryState.Ready
+                : StoryState.Waiting;
+            stories[s.Id] = new(state, n, keys.Count);
         }
 
         return new ProjectState
@@ -137,7 +174,7 @@ public sealed partial class ProjectState
             Criteria = criteria,
             Stories = stories,
             Suspect = suspect,
-            Ready = [.. (chain.Schedule?.Ready(done.Keys.ToHashSet()) ?? []).Select(t => t.Id!).Where(t => tasks[t].State == TaskState.NotStarted)],
+            Ready = [.. (chain.Schedule?.Ready(done.Keys.ToHashSet(), acceptedSet) ?? []).Select(t => t.Id!).Where(t => tasks[t].State == TaskState.NotStarted)],
             Drift = drift,
         };
     }
@@ -167,10 +204,9 @@ public sealed partial class ProjectState
                     break;
                 case "req":
                     if (old.Requirements.TryGetValue(id, out var r0) && now.Requirements.TryGetValue(id, out var r1) && r0.Text == r1.Text && r0.Target == r1.Target)
-                        continue;   // title, priority, goals: not what the work has to satisfy
+                        continue;   // title, priority, sources: not what the work has to satisfy
                     foreach (var key in old.CriteriaChecking(id))
                         foreach (var t in old.TasksCovering(key)) Mark(t.Id!, c.Key);
-                    foreach (var t in old.TasksServing(id)) Mark(t.Id!, c.Key);
                     break;
                 case "dec":
                     if (old.Decisions.TryGetValue(id, out var d0) && now.Decisions.TryGetValue(id, out var d1) && !d0.IsOpen && d0.Choice != d1.Choice)
@@ -183,12 +219,11 @@ public sealed partial class ProjectState
             if (!old.SupersededBy.ContainsKey(oldId)) Waiting(old, oldId, $"dec:{oldId}", Mark);
     }
 
-    /// <summary>Tasks that wait for the decision, directly or through their story.</summary>
+    /// <summary>Tasks of the stories that wait for the decision.</summary>
     private static void Waiting(Chain chain, string decision, string key, Action<string, string> mark)
     {
         foreach (var w in chain.WaitingFor(decision))
-            if (chain.Tasks.ContainsKey(w)) mark(w, key);
-            else if (chain.Stories.TryGetValue(w, out var story))
+            if (chain.Stories.TryGetValue(w, out var story))
                 foreach (var t in chain.TasksOf(story)) mark(t.Id!, key);
     }
 
@@ -234,7 +269,7 @@ public sealed partial class ProjectState
         sb.AppendLine($"Задачі: зроблено {count.GetValueOrDefault(TaskState.Done)}, у роботі {count.GetValueOrDefault(TaskState.InProgress)}, " +
                       $"не почато {count.GetValueOrDefault(TaskState.NotStarted)} з {Tasks.Count}. " +
                       $"Критерії виконано: {Criteria.Values.Count(c => c.Done)} з {Criteria.Count}. " +
-                      $"Історії готові: {Stories.Values.Count(s => s.Done)} з {Stories.Count}.");
+                      $"Історії прийнято: {Stories.Values.Count(s => s.Accepted)} з {Stories.Count}, на перевірці {Stories.Values.Count(s => s.State == StoryState.Check)}.");
         var inProgress = Tasks.Where(t => t.Value.State == TaskState.InProgress).Select(t => t.Key).ToList();
         if (inProgress.Count > 0) sb.AppendLine($"\nУ роботі: {string.Join(", ", inProgress)}.");
         if (Ready.Count > 0) sb.AppendLine($"\nМожна починати: {string.Join(", ", Ready.Take(15))}{(Ready.Count > 15 ? "…" : "")}.");

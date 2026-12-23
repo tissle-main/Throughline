@@ -1,5 +1,0 @@
-id: F-1.2
-title: Швидкодія
-covers: [US-06/AC-3, US-07/AC-4, US-08/AC-7]
-requirements: [NFR-007]
-after: [US-06.1, US-07.1, US-08.1]

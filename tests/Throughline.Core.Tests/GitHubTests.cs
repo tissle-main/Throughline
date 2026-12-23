@@ -170,7 +170,8 @@ public class GitHubTests
         var written = Yaml.DocumentYamlWriter.WriteFolder(doc).Select(f => new DocumentFile(f.Key, f.Value)).ToList();
         Assert.Empty(FileChanges.Between(files, written));
 
-        Assert.True(DocumentEdits.Decide(doc, "DEC-01", "Так", null, null));
+        var dec = doc.Decisions!.First(x => x.Id == "DEC-01");
+        dec.Choice = "Так";
         var decided = Yaml.DocumentYamlWriter.WriteFolder(doc).Select(f => new DocumentFile(f.Key, f.Value)).ToList();
         Assert.Equal(["decisions.thrln"], FileChanges.Between(files, decided).Select(c => c.Path));
     }

@@ -82,7 +82,8 @@ int State(string path, string? output)
         return 1;
     }
     var git = new GitHistory(path);
-    var state = ProjectState.Compute(now.Document, git.Read(now.Document), git.Branches());
+    var branchList = git.Branches();
+    var state = ProjectState.Compute(now.Document, git.Read(now.Document), branchList, git.StoryBranchCloses(now.Document, branchList));
     console.Write(state.ToMarkdown(now.Chain));
     if (output is not null)
         File.WriteAllText(output, JsonSerializer.Serialize(state, new JsonSerializerOptions(DocumentJson.WriteOptions) { WriteIndented = true }));

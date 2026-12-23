@@ -23,6 +23,9 @@ public class CodeOwnersTests
         [
             "/.throughline/ @maria-po",
             "/.throughline/decisions.thrln @maria-po @taras-tl",
+            "/.throughline/stories/US-20.thrln @taras-tl",
+            "/.throughline/stories/US-21.thrln @taras-tl",
+            "/.throughline/stories/US-24.thrln @taras-tl",
             "/.throughline/tasks/",
         ], r.Rules.Select(x => string.Join(' ', [x.Pattern, .. x.Owners])));
     }

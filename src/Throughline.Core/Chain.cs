@@ -7,6 +7,13 @@ namespace Throughline.Core;
 public sealed class Chain
 {
     public ThroughlineDocument Document { get; }
+    public IReadOnlyDictionary<string, Source> Sources { get; }
+
+    /// <summary>Parts of sources by their id, with the source each belongs to.</summary>
+    public IReadOnlyDictionary<string, (Source Source, SourcePart Part)> SourceParts { get; }
+
+    /// <summary>Source id → the source that replaced it.</summary>
+    public IReadOnlyDictionary<string, string> ReplacedBy { get; }
     public IReadOnlyDictionary<string, Role> Roles { get; }
     public IReadOnlyDictionary<string, Goal> Goals { get; }
     public IReadOnlyDictionary<string, Requirement> Requirements { get; }
@@ -23,10 +30,7 @@ public sealed class Chain
 
     private readonly ILookup<string, WorkTask> coveredBy;
     private readonly ILookup<string, string> checkedBy;
-    private readonly ILookup<string, WorkTask> servedBy;
-    private readonly ILookup<string, WorkTask> dodBy;
     private readonly ILookup<string, Story> storiesOfGoal;
-    private readonly ILookup<string, Requirement> requirementsOfGoal;
     private readonly ILookup<string, Story> storiesOfRole;
     private readonly HashSet<string> later;
 
@@ -35,7 +39,7 @@ public sealed class Chain
     private Schedule? schedule;
     private bool scheduled;
 
-    /// <summary>The order of tasks by their after lists; null while tasks wait for each other in a cycle.</summary>
+    /// <summary>The order of stories by their after lists; null while stories wait for each other in a cycle.</summary>
     public Schedule? Schedule
     {
         get
@@ -48,6 +52,16 @@ public sealed class Chain
     public Chain(ThroughlineDocument doc)
     {
         Document = doc;
+        Sources = Index(doc.Sources, x => x.Id);
+        var parts = new Dictionary<string, (Source, SourcePart)>();
+        foreach (var x in doc.Sources ?? [])
+            foreach (var p in x.Parts ?? [])
+                if (p.Id is not null) parts.TryAdd(p.Id, (x, p));
+        SourceParts = parts;
+        var replacedBy = new Dictionary<string, string>();
+        foreach (var x in doc.Sources ?? [])
+            if (x.Id is not null && x.Replaces is not null && x.Replaces != x.Id) replacedBy.TryAdd(x.Replaces, x.Id);
+        ReplacedBy = replacedBy;
         Roles = Index(doc.Vision?.Roles, r => r.Id);
         Goals = Index(doc.Vision?.Goals, g => g.Id);
         Requirements = Index(doc.Requirements, r => r.Id);
@@ -68,11 +82,8 @@ public sealed class Chain
 
         var tasks = doc.Tasks ?? [];
         coveredBy = tasks.SelectMany(t => (t.Covers ?? []).Distinct().Select(c => (c, t))).ToLookup(p => p.c, p => p.t);
-        servedBy = tasks.SelectMany(t => (t.Requirements ?? []).Distinct().Select(r => (r, t))).ToLookup(p => p.r, p => p.t);
-        dodBy = tasks.SelectMany(t => (t.Dod ?? []).Distinct().Select(x => (x, t))).ToLookup(p => p.x, p => p.t);
         checkedBy = criteria.SelectMany(kv => (kv.Value.Item2.Checks ?? []).Distinct().Select(r => (r, kv.Key))).ToLookup(p => p.r, p => p.Key);
         storiesOfGoal = (doc.Stories ?? []).SelectMany(s => (s.Goals ?? []).Distinct().Select(g => (g, s))).ToLookup(p => p.g, p => p.s);
-        requirementsOfGoal = (doc.Requirements ?? []).SelectMany(r => (r.Goals ?? []).Distinct().Select(g => (g, r))).ToLookup(p => p.g, p => p.r);
         storiesOfRole = (doc.Stories ?? []).Where(s => s.As is not null).ToLookup(s => s.As!);
         later = [.. doc.Scope?.Later ?? []];
     }
@@ -91,47 +102,49 @@ public sealed class Chain
     /// <summary>Criteria (full keys) that verify the requirement.</summary>
     public IReadOnlyList<string> CriteriaChecking(string requirement) => [.. checkedBy[requirement]];
 
-    /// <summary>Technical tasks that serve the requirement.</summary>
-    public IReadOnlyList<WorkTask> TasksServing(string requirement) => [.. servedBy[requirement]];
-
-    /// <summary>Tasks that provide a Definition of Done item.</summary>
-    public IReadOnlyList<WorkTask> TasksProviding(string dod) => [.. dodBy[dod]];
-
     public IReadOnlyList<Story> StoriesOfGoal(string goal) => [.. storiesOfGoal[goal]];
-    public IReadOnlyList<Requirement> RequirementsOfGoal(string goal) => [.. requirementsOfGoal[goal]];
+
+    /// <summary>The source a reference names: a source itself or the source of a part; null when it names neither.</summary>
+    public Source? SourceOf(string reference) =>
+        Sources.TryGetValue(reference, out var s) ? s : SourceParts.TryGetValue(reference, out var p) ? p.Source : null;
+
+    /// <summary>The title of a source or of a part of one.</summary>
+    public string? SourceTitle(string reference) =>
+        Sources.TryGetValue(reference, out var s) ? s.Title : SourceParts.TryGetValue(reference, out var p) ? p.Part.Title : null;
+
+    /// <summary>Goals, requirements and decisions that refer to the source or to a part of it, as "goal:G-1", "req:REQ-016", "dec:DEC-02".</summary>
+    public IReadOnlyList<string> ReferencesTo(string source)
+    {
+        bool Hits(List<string>? refs) => (refs ?? []).Any(r => r == source || (SourceParts.TryGetValue(r, out var p) && p.Source.Id == source));
+        return [.. (Document.Vision?.Goals ?? []).Where(g => Hits(g.Sources)).Select(g => "goal:" + g.Id)
+            .Concat((Document.Requirements ?? []).Where(r => Hits(r.Sources)).Select(r => "req:" + r.Id))
+            .Concat((Document.Decisions ?? []).Where(x => Hits(x.Sources)).Select(x => "dec:" + x.Id))];
+    }
     public IReadOnlyList<Story> StoriesOfRole(string role) => [.. storiesOfRole[role]];
 
     /// <summary>Requirements a story implements: the union of what its criteria check.</summary>
     public IReadOnlyList<string> RequirementsOf(Story story) =>
         [.. (story.Acceptance ?? []).SelectMany(a => a.Checks ?? []).Distinct()];
 
-    /// <summary>Stories whose criteria the task covers.</summary>
-    public IReadOnlyList<Story> StoriesOf(WorkTask task) =>
-        [.. (task.Covers ?? []).Select(c => Criteria.TryGetValue(c, out var x) ? x.Story : null).OfType<Story>().Distinct()];
+    /// <summary>The story of the task: the story whose criteria it covers.</summary>
+    public Story? StoryOf(WorkTask task) => task.Story is { } id && Stories.TryGetValue(id, out var s) ? s : null;
 
-    /// <summary>Tasks that cover at least one criterion of the story.</summary>
-    public IReadOnlyList<WorkTask> TasksOf(Story story) =>
-        [.. (Document.Tasks ?? []).Where(t => (t.Covers ?? []).Any(c => Criteria.TryGetValue(c, out var x) && x.Story == story))];
+    /// <summary>The tasks of the story.</summary>
+    public IReadOnlyList<WorkTask> TasksOf(Story story) => [.. (Document.Tasks ?? []).Where(t => t.Story == story.Id)];
 
     /// <summary>A story inherits the highest priority of its goals.</summary>
     public string? PriorityOf(Story story) =>
         (story.Goals ?? []).Select(g => Goals.TryGetValue(g, out var x) ? x.Priority : null).MaxBy(Priority.Rank) is { } p && Priority.Rank(p) > 0 ? p : null;
 
-    /// <summary>A task inherits the highest priority of the stories it covers and the requirements it serves.</summary>
-    public string? PriorityOf(WorkTask task) =>
-        StoriesOf(task).Select(PriorityOf)
-            .Concat((task.Requirements ?? []).Select(r => Requirements.TryGetValue(r, out var x) ? x.Priority ?? GoalPriority(x.Goals) : null))
-            .MaxBy(Priority.Rank) is { } p && Priority.Rank(p) > 0 ? p : null;
-
-    private string? GoalPriority(List<string>? goals) =>
-        (goals ?? []).Select(g => Goals.TryGetValue(g, out var x) ? x.Priority : null).MaxBy(Priority.Rank);
+    /// <summary>A task has the priority of its story.</summary>
+    public string? PriorityOf(WorkTask task) => StoryOf(task) is { } s ? PriorityOf(s) : null;
 
     /// <summary>The story serves only goals put off for later, so it is not planned now.</summary>
     public bool IsDeferred(Story story) => story.Goals is { Count: > 0 } g && g.All(later.Contains);
 
     public bool IsLater(string goal) => later.Contains(goal);
 
-    /// <summary>Open decisions the story or task waits for. A replaced decision is history, not a wait.</summary>
+    /// <summary>Open decisions the story waits for. A replaced decision is history, not a wait.</summary>
     public IReadOnlyList<string> OpenDecisions(IEnumerable<string>? refs) =>
         [.. (refs ?? []).Where(x => Decisions.TryGetValue(x, out var d) && d.IsOpen && !SupersededBy.ContainsKey(x))];
 
@@ -143,8 +156,7 @@ public sealed class Chain
         return decision;
     }
 
-    /// <summary>Stories and tasks that refer to the decision.</summary>
+    /// <summary>Stories that refer to the decision.</summary>
     public IReadOnlyList<string> WaitingFor(string decision) =>
-        [.. (Document.Stories ?? []).Where(s => s.Decisions?.Contains(decision) == true).Select(s => s.Id!)
-            .Concat((Document.Tasks ?? []).Where(t => t.Decisions?.Contains(decision) == true).Select(t => t.Id!))];
+        [.. (Document.Stories ?? []).Where(s => s.Decisions?.Contains(decision) == true).Select(s => s.Id!)];
 }

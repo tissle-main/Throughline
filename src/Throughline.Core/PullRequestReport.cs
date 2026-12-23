@@ -36,9 +36,11 @@ public sealed class PullRequestReport
         var named = pr.Messages.SelectMany(m => ProjectState.Trailer(m, "Closes")).Distinct().ToList();
         var byBranch = pr.Branch is { } branch ? chain.Tasks.Keys.Where(t => ProjectState.BranchOf(branch, t)).ToList() : [];
         var closes = named.Concat(byBranch).Distinct().ToList();
+        // A story's PR brings the tasks already merged into its branch: it closes the story, not them again.
+        var story = named.Any(chain.Stories.ContainsKey) || (pr.Branch is { } b && chain.Stories.Keys.Any(st => ProjectState.BranchOf(b, st)));
 
-        foreach (var id in closes.Where(id => !chain.Tasks.ContainsKey(id)))
-            warnings.Add($"«Closes: {id}» — такої задачі немає.");
+        foreach (var id in closes.Where(id => !chain.Tasks.ContainsKey(id) && !chain.Stories.ContainsKey(id)))
+            warnings.Add($"«Closes: {id}» — такої задачі чи історії немає.");
         closes = [.. closes.Where(chain.Tasks.ContainsKey).Order(StringComparer.Ordinal)];
 
         foreach (var id in closes)
@@ -48,11 +50,11 @@ public sealed class PullRequestReport
             {
                 if (before.Tasks.GetValueOrDefault(id) is { State: TaskState.Done, Commit: { } commit })
                     warnings.Add($"{id} уже зроблено ({Short(commit)}): переробка — нова задача, готову роботу не відкривають знову.");
-                var waiting = (task.After ?? []).Where(a => before.Tasks.GetValueOrDefault(a)?.State != TaskState.Done && !closes.Contains(a)).ToList();
-                if (waiting.Count > 0) warnings.Add($"{id} чекає на {string.Join(", ", waiting)}, а їх ще не зроблено.");
+                var waiting = (chain.StoryOf(task)?.After ?? []).Where(a => before.Stories.GetValueOrDefault(a)?.Accepted != true).ToList();
+                if (waiting.Count > 0) warnings.Add($"{id}: історія {task.Story} чекає на {string.Join(", ", waiting)}, а їх ще не прийнято.");
             }
-            var open = chain.OpenDecisions(task.Decisions);
-            if (open.Count > 0) warnings.Add($"{id} не можна завершити: відкрите рішення {string.Join(", ", open)}.");
+            var open = chain.OpenDecisions(chain.StoryOf(task)?.Decisions);
+            if (open.Count > 0) warnings.Add($"{id}: історію {task.Story} не можна віддати на перевірку — відкрите рішення {string.Join(", ", open)}.");
             if (tests is not null)
             {
                 var untested = (task.Covers ?? []).Where(c => tests.Untested.Contains(c)).ToList();
@@ -60,7 +62,7 @@ public sealed class PullRequestReport
             }
         }
 
-        if (closes.Count == 0 && named.Count == 0 && !documentChanged)
+        if (closes.Count == 0 && named.Count == 0 && !documentChanged && !story)
             warnings.Add("PR не закриває жодної задачі: робота йде повз план. Назвіть гілку ідентифікатором задачі або додайте «Closes: <задача>».");
 
         // Doubts the merge raises: the state's last step is the merge itself.

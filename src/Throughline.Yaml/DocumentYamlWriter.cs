@@ -15,11 +15,10 @@ namespace Throughline.Yaml;
 public static partial class DocumentYamlWriter
 {
     // Tasks and requirements: the order a person reads them in. Other objects keep the order of the model.
-    private static readonly string[] TaskOrder =
-        ["id", "title", "covers", "requirements", "dod", "after", "decisions", "done_when", "steps"];
+    private static readonly string[] TaskOrder = ["id", "title", "covers", "steps"];
 
     private static readonly string[] RequirementOrder =
-        ["id", "kind", "title", "text", "target", "goals", "priority", "source"];
+        ["id", "kind", "title", "text", "target", "priority", "sources"];
 
     private const int FlowLimit = 110;
 
@@ -40,12 +39,14 @@ public static partial class DocumentYamlWriter
             root.Remove(key);
             return value;
         }
+        var sources = Take("sources");
         var requirements = Take("requirements");
         var decisions = Take("decisions");
         var team = Take("team");
         var stories = Take("stories") as JsonArray;
         var tasks = Take("tasks") as JsonArray;
         files[DocumentFolder.Project] = WriteRoot(root, null, sections: true);
+        if (sources is not null) files[DocumentFolder.Sources] = WriteRoot(new JsonObject { ["sources"] = sources.DeepClone() }, null, sections: true);
         if (requirements is not null) files[DocumentFolder.Requirements] = WriteRoot(new JsonObject { ["requirements"] = requirements.DeepClone() }, null, sections: true);
         if (decisions is not null) files[DocumentFolder.Decisions] = WriteRoot(new JsonObject { ["decisions"] = decisions.DeepClone() }, null, sections: true);
         if (team is not null) files[DocumentFolder.Team] = WriteRoot(new JsonObject { ["team"] = team.DeepClone() }, null, sections: true);

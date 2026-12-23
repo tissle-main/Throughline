@@ -40,10 +40,11 @@ public sealed class GitHistory(string documentPath)
         }
 
         var steps = new List<HistoryStep>(snapshot.Steps.Count);
-        var taskIds = (now.Tasks ?? []).Select(t => t.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var taskIds = (now.Tasks ?? []).Select(t => t.Id).Concat((now.Stories ?? []).Select(x => x.Id)).OfType<string>().ToHashSet(StringComparer.Ordinal);
         foreach (var s in snapshot.Steps)
         {
             if (s.Document?.Tasks is { } tasks) taskIds.UnionWith(tasks.Select(t => t.Id).OfType<string>());
+            if (s.Document?.Stories is { } stories) taskIds.UnionWith(stories.Select(t => t.Id).OfType<string>());
             var closes = ProjectState.Trailer(s.Messages, "Closes").ToList();
             if (s.Merged is not null) closes.AddRange(taskIds.Where(t => ProjectState.BranchOf(s.Merged, t)));
             steps.Add(new HistoryStep(s.Commit, s.Document, [.. closes.Distinct()],
@@ -67,7 +68,8 @@ public sealed class GitHistory(string documentPath)
         try
         {
             var git = new GitHistory(documentPath);
-            return ProjectState.Compute(now, git.Read(now), git.Branches());
+            var branches = git.Branches();
+            return ProjectState.Compute(now, git.Read(now), branches, git.StoryBranchCloses(now, branches));
         }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
     }
@@ -76,6 +78,24 @@ public sealed class GitHistory(string documentPath)
     public IReadOnlyList<string> Messages(string range) =>
         Git("log", $"--format=%B{Record}", range, "--").Split(Record, StringSplitOptions.RemoveEmptyEntries)
             .Select(m => m.Trim('\n')).Where(m => m.Length > 0).ToList();
+
+    /// <summary>
+    /// Tasks finished on the branches of stories not merged yet: "Closes:" lines of their commits and the task
+    /// branches merged into them.
+    /// </summary>
+    public IReadOnlyList<string> StoryBranchCloses(ThroughlineDocument now, IReadOnlyList<string> branches)
+    {
+        var stories = (now.Stories ?? []).Select(x => x.Id).OfType<string>().ToList();
+        var tasks = (now.Tasks ?? []).Select(t => t.Id).OfType<string>().ToList();
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var b in branches.Where(b => stories.Any(st => ProjectState.BranchOf(b, st))))
+            foreach (var m in Messages($"HEAD..{b}"))
+            {
+                found.UnionWith(ProjectState.Trailer(m, "Closes"));
+                if (ProjectState.MergedBranch(m) is { } merged) found.UnionWith(tasks.Where(t => ProjectState.BranchOf(merged, t)));
+            }
+        return [.. found];
+    }
 
     /// <summary>Local and remote branches, by short name.</summary>
     public IReadOnlyList<string> Branches() =>

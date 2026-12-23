@@ -1,27 +1,28 @@
 namespace Throughline.Core;
 
 /// <summary>
-/// The order of tasks (spec: "Порядок виконання"): a task's step is one more than the latest step among the tasks
-/// it waits for (<see cref="WorkTask.After"/>). Tasks of one step can be done in parallel.
+/// The order of stories (spec: "Порядок виконання"): a story's step is one more than the latest step among the
+/// stories it waits for (<see cref="Story.After"/>). Stories of one step can be done in parallel, and so can the
+/// tasks of one story.
 /// </summary>
 public sealed class Schedule
 {
     private readonly Dictionary<string, int> step;
-    private readonly ILookup<string, string> waitingFor;   // task → tasks in its after
-    private readonly ILookup<string, string> waitedBy;     // task → tasks whose after names it
+    private readonly ILookup<string, string> waitingFor;   // story → stories in its after
+    private readonly ILookup<string, string> waitedBy;     // story → stories whose after names it
     private readonly Chain chain;
 
     private Schedule(Chain chain, Dictionary<string, int> step)
     {
         this.chain = chain;
         this.step = step;
-        var edges = chain.Tasks.Values.SelectMany(t => (t.After ?? []).Where(chain.Tasks.ContainsKey).Distinct().Select(a => (Task: t.Id!, Before: a))).ToList();
-        waitingFor = edges.ToLookup(e => e.Task, e => e.Before);
-        waitedBy = edges.ToLookup(e => e.Before, e => e.Task);
+        var edges = chain.Stories.Values.SelectMany(s => (s.After ?? []).Where(chain.Stories.ContainsKey).Distinct().Select(a => (Story: s.Id!, Before: a))).ToList();
+        waitingFor = edges.ToLookup(e => e.Story, e => e.Before);
+        waitedBy = edges.ToLookup(e => e.Before, e => e.Story);
         Steps = step.Count == 0 ? 0 : step.Values.Max();
     }
 
-    /// <summary>The schedule of the chain's tasks, or null when tasks wait for each other in a cycle.</summary>
+    /// <summary>The schedule of the chain's stories, or null when stories wait for each other in a cycle.</summary>
     public static Schedule? Build(Chain chain)
     {
         var step = new Dictionary<string, int>();
@@ -31,9 +32,9 @@ public sealed class Schedule
             if (step.ContainsKey(id)) return true;
             if (!visiting.Add(id)) return false;
             var s = 1;
-            foreach (var a in chain.Tasks[id].After ?? [])
+            foreach (var a in chain.Stories[id].After ?? [])
             {
-                if (!chain.Tasks.ContainsKey(a)) continue;
+                if (!chain.Stories.ContainsKey(a)) continue;
                 if (!Visit(a)) return false;
                 s = Math.Max(s, step[a] + 1);
             }
@@ -41,7 +42,7 @@ public sealed class Schedule
             step[id] = s;
             return true;
         }
-        foreach (var id in chain.Tasks.Keys)
+        foreach (var id in chain.Stories.Keys)
             if (!Visit(id)) return null;
         return new Schedule(chain, step);
     }
@@ -49,24 +50,24 @@ public sealed class Schedule
     /// <summary>Number of steps: the latest step.</summary>
     public int Steps { get; }
 
-    public int StepOf(string task) => step.GetValueOrDefault(task);
+    public int StepOf(string story) => step.GetValueOrDefault(story);
 
-    /// <summary>Tasks at the step, in file order.</summary>
-    public IReadOnlyList<WorkTask> At(int s) => [.. (chain.Document.Tasks ?? []).Where(t => t.Id is not null && StepOf(t.Id) == s)];
+    /// <summary>Stories at the step, in file order.</summary>
+    public IReadOnlyList<Story> At(int s) => [.. (chain.Document.Stories ?? []).Where(x => x.Id is not null && StepOf(x.Id) == s)];
 
     public int Width(int s) => step.Values.Count(v => v == s);
 
-    /// <summary>Tasks this one waits for directly.</summary>
-    public IReadOnlyList<string> Before(string task) => [.. waitingFor[task]];
+    /// <summary>Stories this one waits for directly.</summary>
+    public IReadOnlyList<string> Before(string story) => [.. waitingFor[story]];
 
-    /// <summary>Tasks that wait for this one directly.</summary>
-    public IReadOnlyList<string> Waiting(string task) => [.. waitedBy[task]];
+    /// <summary>Stories that wait for this one directly.</summary>
+    public IReadOnlyList<string> Waiting(string story) => [.. waitedBy[story]];
 
-    /// <summary>Everything that must be done before the task, however far back.</summary>
-    public IReadOnlySet<string> Upstream(string task) => Walk(task, waitingFor);
+    /// <summary>Everything that must be accepted before the story, however far back.</summary>
+    public IReadOnlySet<string> Upstream(string story) => Walk(story, waitingFor);
 
-    /// <summary>Everything that cannot start until the task is done, however far ahead.</summary>
-    public IReadOnlySet<string> Downstream(string task) => Walk(task, waitedBy);
+    /// <summary>Everything that cannot start until the story is accepted, however far ahead.</summary>
+    public IReadOnlySet<string> Downstream(string story) => Walk(story, waitedBy);
 
     private static HashSet<string> Walk(string start, ILookup<string, string> next)
     {
@@ -78,8 +79,14 @@ public sealed class Schedule
         return seen;
     }
 
-    /// <summary>Tasks that can start now: not done, everything in their after done, no open decision.</summary>
-    public IReadOnlyList<WorkTask> Ready(IReadOnlySet<string> done) =>
-        [.. (chain.Document.Tasks ?? []).Where(t => t.Id is not null && !done.Contains(t.Id)
-            && waitingFor[t.Id].All(done.Contains) && chain.OpenDecisions(t.Decisions).Count == 0)];
+    /// <summary>The story can start: everything in its after is accepted.</summary>
+    public bool CanStart(string story, IReadOnlySet<string> accepted) => waitingFor[story].All(accepted.Contains);
+
+    /// <summary>
+    /// Tasks that can start now: not done, their story can start and is not accepted, and the story waits for no
+    /// open decision.
+    /// </summary>
+    public IReadOnlyList<WorkTask> Ready(IReadOnlySet<string> done, IReadOnlySet<string> accepted) =>
+        [.. (chain.Document.Tasks ?? []).Where(t => t.Id is not null && !done.Contains(t.Id) && chain.StoryOf(t) is { } s
+            && !accepted.Contains(s.Id!) && CanStart(s.Id!, accepted) && chain.OpenDecisions(s.Decisions).Count == 0)];
 }

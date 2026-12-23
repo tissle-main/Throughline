@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/tissle-main/Throughline/spec/throughline.schema.json",
   "title": "throughline/1",
-  "description": "Ланцюг проєкту: бачення → User Stories → критерії приймання → задачі, поряд — вимоги. Ні дат, ні статусу: стан береться з git.",
+  "description": "Ланцюг проєкту: джерела → бачення й цілі | вимоги → User Stories → критерії приймання → задачі. Ні дат, ні статусу: стан береться з git.",
   "type": "object",
   "required": [
     "format",
@@ -13,6 +13,72 @@
   "properties": {
     "format": {
       "const": "throughline/1"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Вид словом: ТЗ, лист, нарада, дослідження."
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Від кого й коли."
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Шлях до файлу від кореня документа."
+          },
+          "replaces": {
+            "$ref": "#/$defs/id",
+            "description": "Джерело, яке це замінює."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/id"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "uniqueItems": true
+          }
+        }
+      },
+      "uniqueItems": true,
+      "description": "Каталог джерел: ТЗ, листи, нотатки нарад."
     },
     "vision": {
       "type": "object",
@@ -89,10 +155,6 @@
                 "type": "string",
                 "minLength": 1
               },
-              "measure": {
-                "type": "string",
-                "minLength": 1
-              },
               "priority": {
                 "enum": [
                   "must",
@@ -100,6 +162,14 @@
                   "could"
                 ],
                 "description": "must — без цього продукт не має сенсу; should — важливо, але реліз можливий без цього; could — якщо лишиться час."
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "uniqueItems": true,
+                "description": "Джерела цілі."
               }
             }
           },
@@ -193,21 +263,18 @@
             ],
             "description": "must — без цього продукт не має сенсу; should — важливо, але реліз можливий без цього; could — якщо лишиться час."
           },
-          "goals": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/id"
-            },
-            "uniqueItems": true
-          },
-          "source": {
-            "type": "string",
-            "minLength": 1
-          },
           "target": {
             "type": "string",
             "minLength": 1,
             "description": "Лише для quality: число чи умова, яку можна виміряти."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "uniqueItems": true,
+            "description": "Джерела, з яких виведено вимогу."
           }
         },
         "description": "Вимога: правило, що стосується кількох історій або обіцяне ззовні; наскрізна якість; обмеження; інтерфейс.",
@@ -368,6 +435,14 @@
                   },
                   "uniqueItems": true,
                   "description": "Вимоги, які перевіряє критерій."
+                },
+                "examples": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Приклади «дані → результат»."
                 }
               }
             },
@@ -380,6 +455,14 @@
               "$ref": "#/$defs/id"
             },
             "uniqueItems": true
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "uniqueItems": true,
+            "description": "Історії, які мають бути прийняті, перш ніж почати цю."
           }
         },
         "description": "User Story: що і навіщо; веде власник."
@@ -393,7 +476,8 @@
         "type": "object",
         "required": [
           "id",
-          "title"
+          "title",
+          "covers"
         ],
         "additionalProperties": false,
         "properties": {
@@ -411,50 +495,40 @@
               "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
             },
             "uniqueItems": true,
-            "description": "Критерії приймання: US-08/AC-2."
-          },
-          "requirements": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/id"
-            },
-            "uniqueItems": true
-          },
-          "dod": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/id"
-            },
-            "uniqueItems": true
-          },
-          "after": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/id"
-            },
-            "uniqueItems": true,
-            "description": "Задачі, які мають бути зроблені, перш ніж почати цю."
+            "description": "Критерії приймання однієї історії: US-08/AC-2.",
+            "minItems": 1
           },
           "steps": {
             "type": "array",
             "items": {
-              "type": "string",
-              "minLength": 1
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "text"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "details": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Опис, достатній, щоб виконати пункт."
+                    }
+                  }
+                }
+              ]
             }
-          },
-          "done_when": {
-            "type": "string",
-            "minLength": 1
-          },
-          "decisions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/id"
-            },
-            "uniqueItems": true
           }
         },
-        "description": "Задача: як це зробити; одна задача — одна гілка — один PR."
+        "description": "Задача: як це зробити; одна задача — одна гілка — один PR у гілку своєї історії."
       },
       "uniqueItems": true
     },
@@ -515,6 +589,14 @@
             "type": "string",
             "minLength": 1,
             "description": "Контекст: чому постало питання і що від нього залежить."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "uniqueItems": true,
+            "description": "Звідки відповідь."
           }
         }
       },

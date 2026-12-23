@@ -10,7 +10,7 @@ public enum ChangeKind { Added, Removed, Changed }
 public sealed record Change(string Key, ChangeKind Kind, string? Text);
 
 /// <summary>
-/// What a change to the document touches (spec: «Зміни»). Intent — the vision, goals, requirements, stories,
+/// What a change to the document touches (spec: «Зміни»). Intent — sources, the vision, goals, requirements, stories,
 /// criteria and decisions — is kept by owners: its changes go down the chain to the work they touch and name who
 /// approves. Tasks are kept by whoever does the work, so their changes are listed but need no owner's approval.
 /// </summary>
@@ -66,6 +66,7 @@ public static class Impact
         if (visionBefore != visionAfter)
             intent.Add(new("vision", before.Vision is null ? ChangeKind.Added : after.Vision is null ? ChangeKind.Removed : ChangeKind.Changed, after.Vision?.Product));
 
+        Diff(before.Sources, after.Sources, x => x.Id, x => x.Title, "src", intent);
         Diff(before.Vision?.Roles, after.Vision?.Roles, r => r.Id, r => r.Name, "role", intent);
         Diff(before.Vision?.Goals, after.Vision?.Goals, g => g.Id, g => g.Text, "goal", intent);
         if (Json(before.Scope) != Json(after.Scope)) intent.Add(new("scope", ChangeKind.Changed, null));
@@ -94,16 +95,27 @@ public static class Impact
                     case "vision" or "scope":
                         strict = true;
                         break;
+                    case "src":
+                        strict = true;
+                        foreach (var r in chain.ReferencesTo(id))
+                        {
+                            var (kind, rid) = Split(r);
+                            if (kind == "goal") foreach (var s in chain.StoriesOfGoal(rid)) AddStory(chain, s, stories, tasks);
+                            else if (kind == "req") AddRequirement(chain, rid, stories, tasks);
+                            else if (kind == "dec")
+                                foreach (var w in chain.WaitingFor(rid))
+                                    if (chain.Stories.TryGetValue(w, out var ws)) AddStory(chain, ws, stories, tasks);
+                        }
+                        break;
                     case "role":
                         foreach (var s in chain.StoriesOfRole(id)) AddStory(chain, s, stories, tasks);
                         break;
                     case "goal":
                         strict = true;
                         foreach (var s in chain.StoriesOfGoal(id)) AddStory(chain, s, stories, tasks);
-                        foreach (var r in chain.RequirementsOfGoal(id)) AddRequirement(chain, r.Id!, stories, tasks);
                         break;
                     case "req":
-                        if (chain.Requirements.TryGetValue(id, out var req) && (req.Kind == Requirement.Quality || !string.IsNullOrWhiteSpace(req.Source)))
+                        if (chain.Requirements.TryGetValue(id, out var req) && (req.Kind == Requirement.Quality || req.Sources is { Count: > 0 }))
                             strict = true;
                         AddRequirement(chain, id, stories, tasks);
                         break;
@@ -117,7 +129,6 @@ public static class Impact
                         if (chain.Decisions.TryGetValue(id, out var dec)) decisionOwners.Add(dec.Owner);
                         foreach (var w in chain.WaitingFor(id))
                             if (chain.Stories.TryGetValue(w, out var s)) AddStory(chain, s, stories, tasks);
-                            else tasks.Add(w);
                         break;
                 }
             }
@@ -245,7 +256,6 @@ public static class Impact
     private static void AddRequirement(Chain chain, string id, ISet<string> stories, ISet<string> tasks)
     {
         foreach (var c in chain.CriteriaChecking(id)) AddCriterion(chain, c, stories, tasks);
-        foreach (var t in chain.TasksServing(id)) tasks.Add(t.Id!);
     }
 
     private sealed record CriterionAt(string Key, string? Text, AcceptanceCriterion Criterion);

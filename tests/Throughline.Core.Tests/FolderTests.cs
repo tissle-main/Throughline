@@ -12,8 +12,8 @@ public class FolderTests
         var files = TestData.RoomBookingFiles().Select(f => f.Path).ToList();
         Assert.Contains("project.thrln", files);
         Assert.Contains("stories/US-08.thrln", files);
-        Assert.Contains("tasks/US-08.2.thrln", files);
-        Assert.Equal(4 + 19 + 41, files.Count);
+        Assert.Contains("tasks/T-10.thrln", files);
+        Assert.Equal(5 + 24 + 37, files.Count);
         Assert.Contains("team.thrln", files);
     }
 
@@ -50,11 +50,11 @@ public class FolderTests
     public void FileNameIsTheId()
     {
         var files = TestData.RoomBookingFiles();
-        var i = files.FindIndex(f => f.Path == "tasks/US-08.2.thrln");
-        files[i] = ("tasks/US-08-2.thrln", files[i].Text);
+        var i = files.FindIndex(f => f.Path == "tasks/T-10.thrln");
+        files[i] = ("tasks/T-10x.thrln", files[i].Text);
         var e = Assert.Single(TestData.LoadFiles(files).Diagnostics.Errors);
         Assert.Equal("file-name", e.Code);
-        Assert.Equal("tasks/US-08-2.thrln", e.File);
+        Assert.Equal("tasks/T-10x.thrln", e.File);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class FolderTests
         var text = DocumentYamlWriter.Write(TestData.RoomBooking().Document!);
         var r = TestData.LoadFiles([("roombooking.thrln", text)]);
         Assert.Empty(r.Diagnostics.Items);
-        Assert.Equal(41, r.Chain!.Tasks.Count);
+        Assert.Equal(37, r.Chain!.Tasks.Count);
     }
 
     [Fact]

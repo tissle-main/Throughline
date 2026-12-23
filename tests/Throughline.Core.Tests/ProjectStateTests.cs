@@ -22,13 +22,13 @@ public class ProjectStateTests
     [Fact]
     public void MergedTaskIsDoneBranchIsInProgress()
     {
-        var s = ProjectState.Compute(Doc(), [Change("a", Doc()), Merge("b", "T-01.1-setup", "T-01.1")], ["origin/T-01.2-config"]);
-        Assert.Equal(TaskState.Done, s.Tasks["T-01.1"].State);
-        Assert.Equal("b", s.Tasks["T-01.1"].Commit);
-        Assert.Equal(TaskState.InProgress, s.Tasks["T-01.2"].State);
-        Assert.Equal(TaskState.NotStarted, s.Tasks["US-08.1"].State);
-        Assert.DoesNotContain("T-01.1", s.Ready);
-        Assert.DoesNotContain("T-01.2", s.Ready);
+        var s = ProjectState.Compute(Doc(), [Change("a", Doc()), Merge("b", "T-01-setup", "T-01")], ["origin/T-02-config"]);
+        Assert.Equal(TaskState.Done, s.Tasks["T-01"].State);
+        Assert.Equal("b", s.Tasks["T-01"].Commit);
+        Assert.Equal(TaskState.InProgress, s.Tasks["T-02"].State);
+        Assert.Equal(TaskState.NotStarted, s.Tasks["T-09"].State);
+        Assert.DoesNotContain("T-01", s.Ready);
+        Assert.DoesNotContain("T-02", s.Ready);
     }
 
     [Fact]
@@ -45,15 +45,15 @@ public class ProjectStateTests
     public void ChangedCriterionMakesFinishedWorkSuspectUntilReviewed()
     {
         var after = WithCriterionChanged("US-08/AC-1");
-        List<HistoryStep> history = [Change("a", Doc()), Merge("b", "US-08.1-create", "US-08.1"), Change("c", after)];
+        List<HistoryStep> history = [Change("a", Doc()), Merge("b", "T-09-create", "T-09"), Change("c", after)];
 
         var s = ProjectState.Compute(after, history, []);
         var link = Assert.Single(s.Suspect);
-        Assert.Equal(new SuspectLink("US-08.1", "ac:US-08/AC-1", "c"), link);
+        Assert.Equal(new SuspectLink("T-09", "ac:US-08/AC-1", "c"), link);
         Assert.False(s.Criteria["US-08/AC-1"].Done);
         Assert.Contains("Підозрілі", s.ToMarkdown(new Chain(after)));
 
-        history.Add(Review("d", "US-08.1"));
+        history.Add(Review("d", "T-09"));
         Assert.Empty(ProjectState.Compute(after, history, []).Suspect);
     }
 
@@ -61,8 +61,8 @@ public class ProjectStateTests
     public void ReworkSettlesTheDoubt()
     {
         var after = WithCriterionChanged("US-08/AC-1");
-        after.Tasks!.Add(new WorkTask { Id = "US-08.9", Title = "Переробка", Covers = ["US-08/AC-1"] });
-        var s = ProjectState.Compute(after, [Change("a", Doc()), Merge("b", "US-08.1-create", "US-08.1"), Change("c", after), Merge("d", "US-08.9-rework", "US-08.9")], []);
+        after.Tasks!.Add(new WorkTask { Id = "T-99", Title = "Переробка", Covers = ["US-08/AC-1"] });
+        var s = ProjectState.Compute(after, [Change("a", Doc()), Merge("b", "T-09-create", "T-09"), Change("c", after), Merge("d", "T-99-rework", "T-99")], []);
         Assert.Empty(s.Suspect);
     }
 
@@ -70,8 +70,8 @@ public class ProjectStateTests
     public void EditorialChangeAndChangeBeforeTheWorkAreNotSuspect()
     {
         var after = WithCriterionChanged("US-08/AC-1", " (кома)");
-        Assert.Empty(ProjectState.Compute(after, [Change("a", Doc()), Merge("b", "US-08.1-create", "US-08.1"), Change("c", after, "US-08/AC-1")], []).Suspect);
-        Assert.Empty(ProjectState.Compute(after, [Change("a", Doc()), Change("c", after), Merge("b", "US-08.1-create", "US-08.1")], []).Suspect);
+        Assert.Empty(ProjectState.Compute(after, [Change("a", Doc()), Merge("b", "T-09-create", "T-09"), Change("c", after, "US-08/AC-1")], []).Suspect);
+        Assert.Empty(ProjectState.Compute(after, [Change("a", Doc()), Change("c", after), Merge("b", "T-09-create", "T-09")], []).Suspect);
     }
 
     [Fact]
@@ -79,9 +79,39 @@ public class ProjectStateTests
     {
         var after = Doc();
         after.Decisions!.Add(new Decision { Id = "DEC-20", Question = "Дублі?", Supersedes = "DEC-02" });
-        var waiting = new Chain(Doc()).WaitingFor("DEC-02").First(w => new Chain(Doc()).Tasks.ContainsKey(w));
+        var chain = new Chain(Doc());
+        var waiting = chain.TasksOf(chain.Stories[chain.WaitingFor("DEC-02")[0]])[0].Id!;
         var s = ProjectState.Compute(after, [Change("a", Doc()), Merge("b", $"{waiting}-x", waiting), Change("c", after)], []);
         Assert.Contains(new SuspectLink(waiting, "dec:DEC-02", "c"), s.Suspect);
+    }
+
+    [Fact]
+    public void StoryGoesFromWaitingToAccepted()
+    {
+        var s = ProjectState.Compute(Doc(), [Change("a", Doc())], []);
+        Assert.Equal(StoryState.Ready, s.Stories["US-20"].State);
+        Assert.Equal(StoryState.Waiting, s.Stories["US-21"].State);
+
+        s = ProjectState.Compute(Doc(), [Change("a", Doc()), Merge("b", "T-01-ci", "T-01")], []);
+        Assert.Equal(StoryState.InProgress, s.Stories["US-20"].State);
+
+        s = ProjectState.Compute(Doc(), [Change("a", Doc()), Merge("b", "T-01-ci", "T-01"), Merge("c", "T-02-api", "T-02"), Merge("d", "T-03-fakes", "T-03")], []);
+        Assert.Equal(StoryState.Check, s.Stories["US-20"].State);
+
+        s = ProjectState.Compute(Doc(), [Change("a", Doc()), Merge("b", "US-20-skeleton", "US-20")], []);
+        Assert.Equal(StoryState.Accepted, s.Stories["US-20"].State);
+        Assert.Equal(TaskState.Done, s.Tasks["T-02"].State);
+        Assert.Equal(StoryState.Ready, s.Stories["US-21"].State);
+        Assert.Equal(["T-04", "T-05"], s.Ready);
+    }
+
+    [Fact]
+    public void TaskMergedIntoTheBranchOfItsStoryIsDone()
+    {
+        var s = ProjectState.Compute(Doc(), [Change("a", Doc())], ["US-20-skeleton"], ["T-01"]);
+        Assert.Equal(TaskState.Done, s.Tasks["T-01"].State);
+        Assert.Null(s.Tasks["T-01"].Commit);
+        Assert.Equal(StoryState.InProgress, s.Stories["US-20"].State);
     }
 
     [Fact]
@@ -97,14 +127,15 @@ public class ProjectStateTests
     [InlineData("T-12-overlap", "T-12", true)]
     [InlineData("origin/T-12", "T-12", true)]
     [InlineData("T-120-x", "T-12", false)]
-    [InlineData("US-08.1-create", "US-08.1", true)]
+    [InlineData("T-09-create", "T-09", true)]
+    [InlineData("US-08-booking", "US-08", true)]
     public void BranchIsNamedByTheTask(string branch, string task, bool expected) => Assert.Equal(expected, ProjectState.BranchOf(branch, task));
 
     [Fact]
     public void LinesOfACommitMessage()
     {
         Assert.Equal(["T-1", "T-2"], ProjectState.Trailer("Заголовок\n\nCloses: T-1, T-2\nReviewed: T-3", "Closes"));
-        Assert.Equal("US-08.1-create", ProjectState.MergedBranch("Merge pull request #8 from owner/US-08.1-create\n\nНазва"));
+        Assert.Equal("T-09-create", ProjectState.MergedBranch("Merge pull request #8 from owner/T-09-create\n\nНазва"));
         Assert.Null(ProjectState.MergedBranch("Звичайний коміт"));
     }
 
@@ -112,11 +143,11 @@ public class ProjectStateTests
     public void StateFileReadsBack()
     {
         var after = WithCriterionChanged("US-08/AC-1");
-        var s = ProjectState.Compute(after, [Change("a", Doc()), Merge("b", "US-08.1-create", "US-08.1"), Change("c", after)], ["T-01.1-x"]);
+        var s = ProjectState.Compute(after, [Change("a", Doc()), Merge("b", "T-09-create", "T-09"), Change("c", after)], ["T-01-x"]);
         var json = System.Text.Json.JsonSerializer.Serialize(s, DocumentJson.WriteOptions);
         var back = System.Text.Json.JsonSerializer.Deserialize<ProjectState>(json, DocumentJson.Options)!;
         Assert.Equal(System.Text.Json.JsonSerializer.Serialize(back, DocumentJson.WriteOptions), json);
-        Assert.Equal(TaskState.Done, back.Tasks["US-08.1"].State);
+        Assert.Equal(TaskState.Done, back.Tasks["T-09"].State);
         Assert.Single(back.Suspect);
     }
 
@@ -124,10 +155,10 @@ public class ProjectStateTests
     public void AgentContextShowsStateAndDoubts()
     {
         var after = WithCriterionChanged("US-08/AC-1");
-        var s = ProjectState.Compute(after, [Change("a", Doc()), Merge("b", "US-08.1-create", "US-08.1"), Change("c", after)], []);
-        var text = AgentContext.ForTask(new Chain(after), "US-08.1", s)!;
+        var s = ProjectState.Compute(after, [Change("a", Doc()), Merge("b", "T-09-create", "T-09"), Change("c", after)], []);
+        var text = AgentContext.ForTask(new Chain(after), "T-09", s)!;
         Assert.Contains("Стан: зроблено", text);
-        Assert.Contains("Reviewed: US-08.1", text);
+        Assert.Contains("Reviewed: T-09", text);
         Assert.Contains("Можна починати", AgentContext.Ready(new Chain(after), s));
     }
 }

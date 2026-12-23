@@ -27,16 +27,16 @@ public class PullRequestReportTests
     [Fact]
     public void BranchNamedAfterTaskClosesIt()
     {
-        var r = Analyze(new PullRequest("T-01.1-setup", []), [], []);
-        Assert.Equal(["T-01.1"], r.Closes);
+        var r = Analyze(new PullRequest("T-01-setup", []), [], []);
+        Assert.Equal(["T-01"], r.Closes);
         Assert.Empty(r.Warnings);
     }
 
     [Fact]
     public void ClosesLineInAnyCommitClosesTheTask()
     {
-        var r = Analyze(new PullRequest("feature", ["Перший", "Другий\n\nCloses: T-01.1"]), [], ["T-01.1"]);
-        Assert.Equal(["T-01.1"], r.Closes);
+        var r = Analyze(new PullRequest("feature", ["Перший", "Другий\n\nCloses: T-01"]), [], ["T-01"]);
+        Assert.Equal(["T-01"], r.Closes);
         Assert.Empty(r.Warnings);
     }
 
@@ -51,30 +51,30 @@ public class PullRequestReportTests
     [Fact]
     public void TaskAlreadyDoneIsWarned()
     {
-        var r = Analyze(new PullRequest("T-01.1-again", []), ["T-01.1"], []);
-        Assert.Contains(r.Warnings, w => w.StartsWith("T-01.1 уже зроблено", StringComparison.Ordinal));
+        var r = Analyze(new PullRequest("T-01-again", []), ["T-01"], []);
+        Assert.Contains(r.Warnings, w => w.StartsWith("T-01 уже зроблено", StringComparison.Ordinal));
     }
 
     [Fact]
     public void TaskWhosePrerequisitesAreNotDoneIsWarned()
     {
-        var r = Analyze(new PullRequest("US-10.1", []), ["T-01.1"], []);
-        Assert.Contains(r.Warnings, w => w.StartsWith("US-10.1 чекає на T-02.2, T-03.1", StringComparison.Ordinal));
+        var r = Analyze(new PullRequest("T-11", []), ["T-01"], []);
+        Assert.Contains(r.Warnings, w => w.StartsWith("T-11: історія US-10 чекає на US-21, а їх ще не прийнято", StringComparison.Ordinal));
     }
 
     [Fact]
     public void PrerequisiteClosedByTheSamePullRequestIsNotWaitedFor()
     {
-        var r = Analyze(new PullRequest("T-01.2", ["Closes: T-01.1"]), [], ["T-01.1"]);
-        Assert.Equal(["T-01.1", "T-01.2"], r.Closes);
+        var r = Analyze(new PullRequest("T-02", ["Closes: T-01"]), [], ["T-01"]);
+        Assert.Equal(["T-01", "T-02"], r.Closes);
         Assert.DoesNotContain(r.Warnings, w => w.Contains("чекає"));
     }
 
     [Fact]
     public void TaskWithOpenDecisionCannotBeFinished()
     {
-        var r = Analyze(new PullRequest("US-04.1", []), [], []);
-        Assert.Contains(r.Warnings, w => w.Contains("US-04.1 не можна завершити") && w.Contains("DEC-01"));
+        var r = Analyze(new PullRequest("T-32", []), [], []);
+        Assert.Contains(r.Warnings, w => w.Contains("історію US-04 не можна віддати на перевірку") && w.Contains("DEC-01"));
     }
 
     [Fact]
@@ -89,35 +89,35 @@ public class PullRequestReportTests
     {
         var changed = Doc();
         changed.Stories!.Single(s => s.Id == "US-10").Acceptance!.Single(a => a.Id == "AC-1").Text += " Змінено.";
-        List<HistoryStep> history = [Plan("a"), Merge("d", "US-10.1")];
+        List<HistoryStep> history = [Plan("a"), Merge("d", "T-11")];
         var before = ProjectState.Compute(changed, history, []);
         var after = ProjectState.Compute(changed, [.. history, new HistoryStep("m", changed, [], [], [])], []);
 
         var r = PullRequestReport.Analyze(new Chain(changed), new PullRequest("change", []), before, after, null, documentChanged: true);
 
-        Assert.Contains(r.Warnings, w => w.StartsWith("Зроблена задача US-10.1 стає підозрілою: змінено US-10/AC-1", StringComparison.Ordinal));
+        Assert.Contains(r.Warnings, w => w.StartsWith("Зроблена задача T-11 стає підозрілою: змінено US-10/AC-1", StringComparison.Ordinal));
     }
 
     [Fact]
     public void CriteriaWithoutTestsAreWarned()
     {
         var tests = TestCoverage.Compute(Chain(), []);
-        var r = Analyze(new PullRequest("US-10.1", []), ["T-01.1", "T-01.2", "T-02.1", "T-02.2", "T-03.1"], [], tests);
-        Assert.Equal(["US-10.1 закриває критерії без тестів: US-10/AC-1."], r.Warnings);
+        var r = Analyze(new PullRequest("T-11", []), ["US-20", "US-21"], [], tests);
+        Assert.Equal(["T-11 закриває критерії без тестів: US-10/AC-1."], r.Warnings);
     }
 
     [Fact]
     public void CommentStartsWithTheMarkerAndShowsWhatThePullRequestDoes()
     {
         var head = TestData.RoomBooking();
-        var (before, after) = States([], "T-01.1");
+        var (before, after) = States([], "T-01");
         var impact = Impact.Compare(Doc(), Doc());
-        var work = PullRequestReport.Analyze(head.Chain!, new PullRequest("T-01.1", []), before, after, null, false);
+        var work = PullRequestReport.Analyze(head.Chain!, new PullRequest("T-01", []), before, after, null, false);
 
         var md = PullRequestReport.ToMarkdown(head, impact, work, after, null);
 
         Assert.StartsWith(PullRequestReport.Marker + "\n", md.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.Contains("| Задачі PR | T-01.1 (", md);
+        Assert.Contains("| Задачі PR | T-01 (", md);
         Assert.Contains("| Намір | документ не змінено |", md);
         Assert.Contains("<summary>Стан робіт після злиття</summary>", md);
         Assert.DoesNotContain("## Стан робіт", md);

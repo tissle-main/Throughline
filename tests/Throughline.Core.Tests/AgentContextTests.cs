@@ -11,15 +11,15 @@ public class AgentContextTests
     public void TaskContextHasWhyDoneAndRules()
     {
         var chain = Chain();
-        var task = chain.Tasks["US-08.2"];
-        var text = AgentContext.ForTask(chain, "US-08.2")!;
+        var task = chain.Tasks["T-15"];
+        var text = AgentContext.ForTask(chain, "T-15")!;
 
         foreach (var c in task.Covers!) Assert.Contains(c, text);
         foreach (var x in chain.Document.Conventions!) Assert.Contains(x.Text!, text);
         foreach (var x in chain.Document.DefinitionOfDone!) Assert.Contains(x.Text!, text);
         Assert.Contains("DEC-02", text);
         Assert.Contains("ВІДКРИТЕ", text);
-        Assert.Contains("Closes: US-08.2", text);
+        Assert.Contains("Closes: T-15", text);
     }
 
     [Fact]
@@ -27,7 +27,7 @@ public class AgentContextTests
     {
         var doc = TestData.RoomBooking().Document!;
         doc.Decisions!.Add(new Decision { Id = "DEC-20", Question = "Дублі листів?", Choice = "Ні", Rationale = "Плутає учасників", Supersedes = "DEC-02" });
-        var text = AgentContext.ForTask(new Chain(doc), "US-08.2")!;
+        var text = AgentContext.ForTask(new Chain(doc), "T-15")!;
         Assert.Contains("DEC-20", text);
         Assert.Contains("замінює DEC-02", text);
         Assert.Contains("Плутає учасників", text);
@@ -41,7 +41,7 @@ public class AgentContextTests
     {
         var chain = Chain();
         var text = AgentContext.Ready(chain);
-        foreach (var t in chain.Schedule!.Ready(new HashSet<string>())) Assert.Contains(t.Id!, text);
+        foreach (var t in chain.Schedule!.Ready(new HashSet<string>(), new HashSet<string>())) Assert.Contains(t.Id!, text);
     }
 
     [Fact]
@@ -53,15 +53,15 @@ public class AgentContextTests
     {
         var doc = TestData.RoomBooking().Document!;
         doc.Team!.Single(p => p.Name == "Марія Савчук").Github = "maria-po";
-        var text = AgentContext.ForTask(new Chain(doc), "US-08.2")!;
+        var text = AgentContext.ForTask(new Chain(doc), "T-15")!;
         Assert.Contains("## Кого питати", text);
-        Assert.Contains("- Власник продукту (@maria-po) — що означає US-08 і її критерії; відкрите рішення DEC-02.", text);
+        Assert.Contains("- Власник продукту (@maria-po) — що означає US-22 і її критерії; відкрите рішення DEC-02.", text);
         Assert.Contains("- Замовник (Оксана Литвин) — DEC-02, якщо власники не згодні.", text);
         Assert.Contains("доки не вирішить Власник продукту (@maria-po)", text);
 
         doc.Team = null;
-        var bare = AgentContext.ForTask(new Chain(doc), "US-08.2")!;
-        Assert.Contains("- Власник продукту — що означає US-08", bare);
+        var bare = AgentContext.ForTask(new Chain(doc), "T-15")!;
+        Assert.Contains("- Власник продукту — що означає US-22", bare);
         Assert.Contains("Команду (team) не описано", bare);
     }
 }

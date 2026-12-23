@@ -47,11 +47,12 @@ public class YamlWriterTests
     public void WritesTasksAndRequirementsInReadingOrder()
     {
         var yaml = DocumentYamlWriter.Write(TestData.RoomBooking().Document!);
-        var task = yaml[yaml.IndexOf("  - id: US-08.2", StringComparison.Ordinal)..];
-        Assert.True(task.IndexOf("covers:", StringComparison.Ordinal) < task.IndexOf("decisions:", StringComparison.Ordinal));
-        Assert.True(task.IndexOf("decisions:", StringComparison.Ordinal) < task.IndexOf("steps:", StringComparison.Ordinal));
+        var task = yaml[yaml.IndexOf("  - id: T-10", StringComparison.Ordinal)..];
+        Assert.True(task.IndexOf("title:", StringComparison.Ordinal) < task.IndexOf("covers:", StringComparison.Ordinal));
+        Assert.True(task.IndexOf("covers:", StringComparison.Ordinal) < task.IndexOf("steps:", StringComparison.Ordinal));
         var nfr = yaml[yaml.IndexOf("  - id: NFR-001", StringComparison.Ordinal)..];
-        Assert.True(nfr.IndexOf("target:", StringComparison.Ordinal) < nfr.IndexOf("goals:", StringComparison.Ordinal));
+        Assert.True(nfr.IndexOf("text:", StringComparison.Ordinal) < nfr.IndexOf("sources:", StringComparison.Ordinal));
+        Assert.Contains("      - text: Сценарій навантаження.\n        details: ", yaml);
         Assert.Contains("      - { id: AC-1, text: Експортувати можна лише своє підтверджене бронювання. }", yaml);
     }
 }

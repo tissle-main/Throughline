@@ -4,7 +4,7 @@ namespace Throughline.Core;
 
 /// <summary>
 /// Rules of throughline/1 (spec: "Перевірка"): errors for what is broken, warnings for gaps in the chain —
-/// a story without a goal, a criterion no task covers, a requirement nothing checks.
+/// a story without a goal, a criterion no task covers, a requirement nothing checks, a goal without a source.
 /// </summary>
 public static partial class Validator
 {
@@ -31,13 +31,19 @@ public static partial class Validator
             if (vision.Roles is not { Count: > 0 }) d.Error("required", "Бачення потребує хоча б однієї ролі (roles).", "vision.roles");
         }
 
+        var sources = Sources(doc, d);
         var roles = Declare(vision?.Roles, "vision.roles", d, r => r.Id, r => r.Name, "назва ролі (name)");
         var goals = Declare(vision?.Goals, "vision.goals", d, g => g.Id, g => g.Text, "текст цілі (text)");
         foreach (var (g, i) in (vision?.Goals ?? []).Select((g, i) => (g, i)))
+        {
             CheckPriority(g.Priority, $"vision.goals[{i}].priority", d);
+            Refs(g.Sources, sources, $"vision.goals[{i}].sources", "unknown-source", "Джерела {0} немає в sources.", d);
+            if (g.Sources is not { Count: > 0 })
+                d.Warning("no-source", $"У цілі {g.Id} немає джерела (sources): незрозуміло, звідки вона.", $"vision.goals[{i}].sources");
+        }
         var requirements = Declare(doc.Requirements, "requirements", d, r => r.Id, r => r.Title, null);
         var decisions = Declare(doc.Decisions, "decisions", d, x => x.Id, x => x.Question, "питання (question)");
-        var dod = Declare(doc.DefinitionOfDone, "definition_of_done", d, x => x.Id, x => x.Text, "текст (text)");
+        Declare(doc.DefinitionOfDone, "definition_of_done", d, x => x.Id, x => x.Text, "текст (text)");
         Declare(doc.Conventions, "conventions", d, x => x.Id, x => x.Text, "текст (text)");
 
         foreach (var (t, i) in (doc.Glossary ?? []).Select((t, i) => (t, i)))
@@ -51,9 +57,9 @@ public static partial class Validator
         {
             var path = $"requirements[{i}]";
             RequirementRules.Check(r, path, d);
-            Refs(r.Goals, goals, path + ".goals", "unknown-goal", "Ціль {0} не оголошена у vision.goals.", d);
-            if (r.Goals is not { Count: > 0 } && string.IsNullOrWhiteSpace(r.Source))
-                d.Warning("no-reason", $"У вимоги {r.Id} немає причини: ні цілі (goals), ні джерела (source).", path);
+            Refs(r.Sources, sources, path + ".sources", "unknown-source", "Джерела {0} немає в sources.", d);
+            if (r.Sources is not { Count: > 0 })
+                d.Warning("no-source", $"У вимоги {r.Id} немає джерела (sources): незрозуміло, звідки вона.", path + ".sources");
         }
 
         // Stories and tasks share one id space.
@@ -70,6 +76,7 @@ public static partial class Validator
             Refs(s.Goals, goals, path + ".goals", "unknown-goal", "Ціль {0} не оголошена у vision.goals.", d);
             if (s.Goals is not { Count: > 0 }) d.Warning("no-goal", $"Історія {s.Id} не посилається на жодну ціль: незрозуміло, навіщо вона.", path + ".goals");
             Refs(s.Decisions, decisions, path + ".decisions", "unknown-decision", "Рішення {0} немає в decisions.", d);
+            CheckDistinct(s.After, path + ".after", d);
 
             if (s.Acceptance is not { Count: > 0 }) d.Error("required", $"Історія {s.Id} потребує хоча б одного критерію приймання.", path + ".acceptance");
             var local = new HashSet<string>();
@@ -91,21 +98,23 @@ public static partial class Validator
             var path = $"tasks[{i}]";
             Register(t.Id, path, items, d);
             if (string.IsNullOrWhiteSpace(t.Title)) d.Error("required", "Потрібна назва задачі (title).", path + ".title");
+            if (t.Covers is not { Count: > 0 })
+                d.Error("required", $"Задача {t.Id} має закривати хоча б один критерій своєї історії (covers).", path + ".covers");
             CheckDistinct(t.Covers, path + ".covers", d);
             foreach (var c in t.Covers ?? [])
                 if (!criteria.Contains(c))
                     d.Error("unknown-acceptance", c.Contains('/')
                         ? $"Критерію {c} немає."
                         : $"Критерій «{c}» потрібно вказати з історією: US-08/AC-2.", path + ".covers");
-            Refs(t.Requirements, requirements, path + ".requirements", "unknown-requirement", "Вимоги {0} немає в requirements.", d);
-            Refs(t.Dod, dod, path + ".dod", "unknown-dod", "Пункту {0} немає в definition_of_done.", d);
-            Refs(t.Decisions, decisions, path + ".decisions", "unknown-decision", "Рішення {0} немає в decisions.", d);
-            CheckDistinct(t.After, path + ".after", d);
-            if (t.Covers is not { Count: > 0 } && t.Requirements is not { Count: > 0 } && t.Dod is not { Count: > 0 })
-                d.Warning("no-reason", $"У задачі {t.Id} немає причини: вона не закриває критерію і не служить ні вимозі, ні пункту DoD.", path);
-            if (t.Covers is not { Count: > 0 } && string.IsNullOrWhiteSpace(t.DoneWhen))
-                d.Warning("no-done-when", $"Задача {t.Id} не закриває критеріїв, тож потребує умови готовності (done_when).", path + ".done_when");
+            var of = (t.Covers ?? []).Where(c => c.Contains('/')).Select(c => c[..c.IndexOf('/')]).Distinct().ToList();
+            if (of.Count > 1)
+                d.Error("task-story", $"Задача {t.Id} закриває критерії кількох історій ({string.Join(", ", of)}): задача належить одній історії; спільна робота — окрема історія.", path + ".covers");
+            foreach (var (step, j) in (t.Steps ?? []).Select((x, j) => (x, j)))
+                if (string.IsNullOrWhiteSpace(step?.Text)) d.Error("required", "Потрібен текст пункту (text).", $"{path}.steps[{j}]");
         }
+
+        foreach (var (x, i) in (doc.Decisions ?? []).Select((x, i) => (x, i)))
+            Refs(x.Sources, sources, $"decisions[{i}].sources", "unknown-source", "Джерела {0} немає в sources.", d);
 
         Order(doc, d);
         Replacements(doc, decisions, d);
@@ -116,21 +125,28 @@ public static partial class Validator
         Glossary(doc, d);
     }
 
-    /// <summary>after names tasks only, and tasks never wait for each other in a cycle.</summary>
+    /// <summary>after names stories only, and stories never wait for each other in a cycle.</summary>
     private static void Order(ThroughlineDocument doc, Diagnostics d)
     {
-        var tasks = new Dictionary<string, (WorkTask Task, int Index)>();
-        foreach (var (t, i) in (doc.Tasks ?? []).Select((t, i) => (t, i)))
-            if (t.Id is not null) tasks.TryAdd(t.Id, (t, i));
-        var stories = (doc.Stories ?? []).Select(s => s.Id).OfType<string>().ToHashSet();
-        foreach (var (t, i) in (doc.Tasks ?? []).Select((t, i) => (t, i)))
-            foreach (var a in t.After ?? [])
-                if (!tasks.ContainsKey(a))
-                    d.Error("unknown-task", stories.Contains(a)
-                        ? $"У after — історія {a}; порядок задають лише задачі."
-                        : $"Задачі {a} немає в tasks.", $"tasks[{i}].after");
+        var stories = new Dictionary<string, (Story Story, int Index)>();
+        foreach (var (s, i) in (doc.Stories ?? []).Select((s, i) => (s, i)))
+            if (s.Id is not null) stories.TryAdd(s.Id, (s, i));
+        var tasks = (doc.Tasks ?? []).Select(t => t.Id).OfType<string>().ToHashSet();
+        foreach (var (s, i) in (doc.Stories ?? []).Select((s, i) => (s, i)))
+            foreach (var a in s.After ?? [])
+                if (!stories.ContainsKey(a))
+                    d.Error("unknown-story", tasks.Contains(a)
+                        ? $"У after — задача {a}; порядок задають лише історії."
+                        : $"Історії {a} немає в stories.", $"stories[{i}].after");
 
-        // Depth-first search; a task met again while still on the path closes a cycle.
+        Cycles(stories.Keys, id => stories[id].Story.After ?? [], (loop, id) =>
+            d.Error("cycle", $"Історії чекають одна на одну по колу: {string.Join(" → ", loop)}.", $"stories[{stories[id].Index}].after"));
+    }
+
+    /// <summary>Depth-first search; a node met again while still on the path closes a cycle, reported once.</summary>
+    private static void Cycles(IEnumerable<string> nodes, Func<string, IEnumerable<string>> next, Action<List<string>, string> report)
+    {
+        var all = nodes.ToHashSet();
         var state = new Dictionary<string, int>();   // 1 — on the path, 2 — done
         var path = new List<string>();
         var reported = new HashSet<string>();
@@ -138,22 +154,55 @@ public static partial class Validator
         {
             state[id] = 1;
             path.Add(id);
-            foreach (var a in tasks[id].Task.After ?? [])
+            foreach (var a in next(id))
             {
-                if (!tasks.ContainsKey(a)) continue;
+                if (!all.Contains(a)) continue;
                 if (state.GetValueOrDefault(a) == 1)
                 {
                     var loop = path.Skip(path.IndexOf(a)).Append(a).ToList();
-                    if (loop.Take(loop.Count - 1).All(reported.Add))
-                        d.Error("cycle", $"Задачі чекають одна на одну по колу: {string.Join(" → ", loop)}.", $"tasks[{tasks[id].Index}].after");
+                    if (loop.Take(loop.Count - 1).All(reported.Add)) report(loop, id);
                 }
                 else if (state.GetValueOrDefault(a) == 0) Visit(a);
             }
             path.RemoveAt(path.Count - 1);
             state[id] = 2;
         }
-        foreach (var id in tasks.Keys)
+        foreach (var id in all)
             if (state.GetValueOrDefault(id) == 0) Visit(id);
+    }
+
+    /// <summary>
+    /// The catalog of sources: ids of sources and their parts share one space, every source and part has a title,
+    /// and replaces names a source and never closes a cycle. Returns the ids one can refer to.
+    /// </summary>
+    private static HashSet<string> Sources(ThroughlineDocument doc, Diagnostics d)
+    {
+        var ids = new HashSet<string>();
+        var list = doc.Sources ?? [];
+        foreach (var (x, i) in list.Select((x, i) => (x, i)))
+        {
+            var path = $"sources[{i}]";
+            if (string.IsNullOrWhiteSpace(x.Title)) d.Error("required", "Потрібна назва джерела (title).", path + ".title");
+            if (CheckId(x.Id, path, d) && !ids.Add(x.Id!)) d.Error("duplicate-id", $"Ідентифікатор {x.Id} уже використано.", path);
+            foreach (var (part, j) in (x.Parts ?? []).Select((p, j) => (p, j)))
+            {
+                var ppath = $"{path}.parts[{j}]";
+                if (string.IsNullOrWhiteSpace(part.Title)) d.Error("required", "Потрібна назва частини (title).", ppath + ".title");
+                if (CheckId(part.Id, ppath, d) && !ids.Add(part.Id!)) d.Error("duplicate-id", $"Ідентифікатор {part.Id} уже використано.", ppath);
+            }
+        }
+        var whole = list.Select(x => x.Id).OfType<string>().ToHashSet();
+        var index = new Dictionary<string, int>();
+        foreach (var (x, i) in list.Select((x, i) => (x, i)))
+        {
+            if (x.Id is not null) index.TryAdd(x.Id, i);
+            if (x.Replaces is not { } old) continue;
+            if (!whole.Contains(old)) d.Error("unknown-source", $"Джерела {old} немає в sources.", $"sources[{i}].replaces");
+            else if (old == x.Id) d.Error("cycle", $"Джерело {x.Id} замінює саме себе.", $"sources[{i}].replaces");
+        }
+        Cycles(whole, id => list.Where(x => x.Id == id && x.Replaces is not null && x.Replaces != id).Select(x => x.Replaces!), (loop, id) =>
+            d.Error("cycle", $"Джерела замінюють одне одного по колу: {string.Join(" → ", loop)}.", $"sources[{index[id]}].replaces"));
+        return ids;
     }
 
     /// <summary>supersedes names a decision, each decision is replaced at most once, and never in a cycle.</summary>
@@ -246,15 +295,12 @@ public static partial class Validator
         }
         foreach (var (r, i) in (doc.Requirements ?? []).Select((r, i) => (r, i)))
         {
-            var checkedBy = chain.CriteriaChecking(r.Id!).Count;
-            if (r.Kind == Requirement.Functional && checkedBy == 0)
-                d.Warning("unchecked-requirement", $"Функціональну вимогу {r.Id} не перевіряє жоден критерій.", $"requirements[{i}]");
-            else if (r.Kind != Requirement.Functional && checkedBy == 0 && chain.TasksServing(r.Id!).Count == 0)
-                d.Warning("unchecked-requirement", $"Вимогу {r.Id} не перевіряє жоден критерій і їй не служить жодна задача.", $"requirements[{i}]");
+            if (chain.CriteriaChecking(r.Id!).Count == 0)
+                d.Warning("unchecked-requirement", $"Вимогу {r.Id} не перевіряє жоден критерій.", $"requirements[{i}]");
         }
         foreach (var (g, i) in (doc.Vision?.Goals ?? []).Select((g, i) => (g, i)))
-            if (chain.StoriesOfGoal(g.Id!).Count == 0 && chain.RequirementsOfGoal(g.Id!).Count == 0)
-                d.Warning("unused-goal", $"Цілі {g.Id} не служить жодна історія чи вимога.", $"vision.goals[{i}]");
+            if (chain.StoriesOfGoal(g.Id!).Count == 0)
+                d.Warning("unused-goal", $"Цілі {g.Id} не служить жодна історія.", $"vision.goals[{i}]");
         foreach (var (r, i) in (doc.Vision?.Roles ?? []).Select((r, i) => (r, i)))
             if (chain.StoriesOfRole(r.Id!).Count == 0)
                 d.Warning("unused-role", $"Для ролі {r.Id} немає жодної історії.", $"vision.roles[{i}]");
@@ -265,7 +311,21 @@ public static partial class Validator
                 d.Warning("unused-decision", $"На рішення {x.Id} ніхто не посилається.", $"decisions[{i}]");
             if (!x.IsOpen && string.IsNullOrWhiteSpace(x.Rationale))
                 d.Warning("no-rationale", $"Рішення {x.Id} ухвалено без пояснення (rationale): згодом ніхто не згадає, чому саме так.", $"decisions[{i}].rationale");
+            if (!x.IsOpen && x.Sources is not { Count: > 0 })
+                d.Warning("no-source", $"Рішення {x.Id} ухвалено без джерела (sources): незрозуміло, звідки відповідь.", $"decisions[{i}].sources");
         }
+        foreach (var (x, i) in (doc.Sources ?? []).Select((x, i) => (x, i)))
+            if (!chain.ReplacedBy.ContainsKey(x.Id!) && chain.ReferencesTo(x.Id!).Count == 0)
+                d.Warning("unused-source", $"На джерело {x.Id} ніщо не посилається.", $"sources[{i}]");
+        void Stale(List<string>? refs, string path, string who)
+        {
+            foreach (var r in refs ?? [])
+                if (chain.SourceOf(r) is { Id: { } id } && chain.ReplacedBy.TryGetValue(id, out var by))
+                    d.Warning("replaced-source", $"{who} посилається на {r}, а джерело {id} замінено новим ({by}): переглянути.", path);
+        }
+        foreach (var (g, i) in (doc.Vision?.Goals ?? []).Select((g, i) => (g, i))) Stale(g.Sources, $"vision.goals[{i}].sources", $"Ціль {g.Id}");
+        foreach (var (r, i) in (doc.Requirements ?? []).Select((r, i) => (r, i))) Stale(r.Sources, $"requirements[{i}].sources", $"Вимога {r.Id}");
+        foreach (var (x, i) in (doc.Decisions ?? []).Select((x, i) => (x, i))) Stale(x.Sources, $"decisions[{i}].sources", $"Рішення {x.Id}");
         void Replaced(List<string>? refs, string path, string? who)
         {
             foreach (var x in refs ?? [])
@@ -273,7 +333,6 @@ public static partial class Validator
                     d.Warning("superseded-decision", $"{who} посилається на рішення {x}, яке замінено; чинне — {chain.Current(x)}.", path);
         }
         foreach (var (s, i) in (doc.Stories ?? []).Select((s, i) => (s, i))) Replaced(s.Decisions, $"stories[{i}].decisions", $"Історія {s.Id}");
-        foreach (var (t, i) in (doc.Tasks ?? []).Select((t, i) => (t, i))) Replaced(t.Decisions, $"tasks[{i}].decisions", $"Задача {t.Id}");
     }
 
     /// <summary>Words the glossary says not to use as synonyms.</summary>
@@ -300,9 +359,11 @@ public static partial class Validator
             foreach (var (t, i) in (doc.Tasks ?? []).Select((t, i) => (t, i)))
             {
                 yield return ($"tasks[{i}].title", t.Title);
-                yield return ($"tasks[{i}].done_when", t.DoneWhen);
                 foreach (var (step, j) in (t.Steps ?? []).Select((x, j) => (x, j)))
-                    yield return ($"tasks[{i}].steps[{j}]", step);
+                {
+                    yield return ($"tasks[{i}].steps[{j}]", step?.Text);
+                    yield return ($"tasks[{i}].steps[{j}]", step?.Details);
+                }
             }
         }
 

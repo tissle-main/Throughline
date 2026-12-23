@@ -75,19 +75,19 @@ public sealed class GitHistoryTests : IDisposable
         WriteFolder("plan", Doc());
         Commit("План");
         File.WriteAllText(Path.Combine(root, "readme.md"), "Інше");
-        Commit("Не документ\n\nEditorial: US-08/AC-2\nReviewed: T-01.1");
-        Branch("T-01.1-setup", "Налаштування");
-        Merge("T-01.1-setup", "Merge pull request #1 from someone/T-01.1-setup");
+        Commit("Не документ\n\nEditorial: US-08/AC-2\nReviewed: T-01");
+        Branch("T-01-setup", "Налаштування");
+        Merge("T-01-setup", "Merge pull request #1 from someone/T-01-setup");
 
         var steps = Read("plan");
 
         Assert.Equal(3, steps.Count);
-        Assert.Equal(41, steps[0].Document!.Tasks!.Count);
+        Assert.Equal(37, steps[0].Document!.Tasks!.Count);
         Assert.Null(steps[1].Document);
         Assert.Equal(["US-08/AC-2"], steps[1].Editorial);
-        Assert.Equal(["T-01.1"], steps[1].Reviewed);
-        Assert.Equal("T-01.1-setup", steps[2].Merged);
-        Assert.Equal(["T-01.1"], steps[2].Closes);
+        Assert.Equal(["T-01"], steps[1].Reviewed);
+        Assert.Equal("T-01-setup", steps[2].Merged);
+        Assert.Equal(["T-01"], steps[2].Closes);
     }
 
     [Fact]
@@ -97,19 +97,19 @@ public sealed class GitHistoryTests : IDisposable
         Commit("План");
         Git("checkout", "-q", "-b", "feature");
         Git("checkout", "-q", "-b", "inner");
-        Commit("Вкладена\n\nCloses: US-08.1");
+        Commit("Вкладена\n\nCloses: T-09");
         Git("checkout", "-q", "feature");
         Merge("inner", "Merge branch 'inner' into feature");
         Git("checkout", "-q", "main");
         Commit("Основна йде далі");
-        Merge("feature", "Merge branch 'feature'\n\nCloses: US-08.2");
-        Commit("Далі\n\nCloses: T-02.1");
+        Merge("feature", "Merge branch 'feature'\n\nCloses: T-10");
+        Commit("Далі\n\nCloses: T-04");
 
         var steps = Read("plan");
 
         Assert.Equal(4, steps.Count);
-        Assert.Equal(["US-08.2", "US-08.1"], steps[2].Closes);
-        Assert.Equal(["T-02.1"], steps[3].Closes);
+        Assert.Equal(["T-10", "T-09"], steps[2].Closes);
+        Assert.Equal(["T-04"], steps[3].Closes);
     }
 
     [Fact]
@@ -117,12 +117,12 @@ public sealed class GitHistoryTests : IDisposable
     {
         WriteFolder("plan", Doc());
         Commit("План");
-        File.Delete(Path.Combine(root, "plan", "tasks", "US-08.2" + DocumentFolder.Extension));
+        File.Delete(Path.Combine(root, "plan", "tasks", "T-10" + DocumentFolder.Extension));
         Commit("Без задачі");
 
         var steps = Read("plan");
 
-        Assert.Equal(40, steps[1].Document!.Tasks!.Count);
+        Assert.Equal(36, steps[1].Document!.Tasks!.Count);
     }
 
     [Fact]
@@ -130,12 +130,12 @@ public sealed class GitHistoryTests : IDisposable
     {
         File.WriteAllText(Path.Combine(root, "план" + DocumentFolder.Extension), DocumentYamlWriter.Write(Doc()));
         Commit("План одним файлом");
-        Commit("Порожній\n\nCloses: T-01.1");
+        Commit("Порожній\n\nCloses: T-01");
 
         var steps = Read("план" + DocumentFolder.Extension);
 
-        Assert.Equal(41, steps[0].Document!.Tasks!.Count);
-        Assert.Equal(["T-01.1"], steps[1].Closes);
+        Assert.Equal(37, steps[0].Document!.Tasks!.Count);
+        Assert.Equal(["T-01"], steps[1].Closes);
     }
 
     [Fact]
@@ -143,15 +143,15 @@ public sealed class GitHistoryTests : IDisposable
     {
         WriteFolder("plan", Doc());
         Commit("План");
-        Branch("T-01.1", "Задача");
-        Merge("T-01.1", "Merge branch 'T-01.1'");
+        Branch("T-01", "Задача");
+        Merge("T-01", "Merge branch 'T-01'");
         Assert.Equal(2, Read("plan").Count);
 
         var doc = Doc();
-        doc.Tasks!.RemoveAll(t => t.Id == "US-08.2");
+        doc.Tasks!.RemoveAll(t => t.Id == "T-10");
         WriteFolder("plan", doc);
         Commit("Менше задач");
-        Branch("feature", "Робота\n\nCloses: T-01.2");
+        Branch("feature", "Робота\n\nCloses: T-02");
         Merge("feature", "Merge branch 'feature'");
 
         var cached = Read("plan").Select(Show).ToList();
@@ -160,7 +160,7 @@ public sealed class GitHistoryTests : IDisposable
 
         Assert.Equal(4, cached.Count);
         Assert.Equal(full, cached);
-        Assert.Contains("doc:40", cached[2]);
+        Assert.Contains("doc:36", cached[2]);
     }
 
     [Fact]
@@ -168,15 +168,15 @@ public sealed class GitHistoryTests : IDisposable
     {
         WriteFolder("plan", Doc());
         Commit("План");
-        Commit("Перша\n\nCloses: T-01.1");
-        Assert.Equal(["T-01.1"], Read("plan")[1].Closes);
+        Commit("Перша\n\nCloses: T-01");
+        Assert.Equal(["T-01"], Read("plan")[1].Closes);
 
         Git("reset", "-q", "--hard", "HEAD~1");
-        Commit("Інша\n\nCloses: T-01.2");
+        Commit("Інша\n\nCloses: T-02");
 
         var steps = Read("plan");
 
         Assert.Equal(2, steps.Count);
-        Assert.Equal(["T-01.2"], steps[1].Closes);
+        Assert.Equal(["T-02"], steps[1].Closes);
     }
 }

@@ -68,12 +68,12 @@ public class TestCoverageTests
     {
         var r = TestData.RoomBooking();
         var doc = r.Document!;
-        var state = ProjectState.Compute(doc, [new("a", doc, [], [], []), new("b", null, ["US-08.1"], [], [], "US-08.1-x")], []);
+        var state = ProjectState.Compute(doc, [new("a", doc, [], [], []), new("b", null, ["T-09"], [], [], "T-09-x")], []);
         var c = TestCoverage.Compute(r.Chain!, TestCoverage.Scan("BookingTests.cs", Source));
         var text = c.ToMarkdown(r.Chain!, state);
         Assert.Contains("Зроблено без тестів", text);
-        Assert.Contains("US-08.1: US-08/AC-3", text);
-        Assert.DoesNotContain("US-08.1: US-08/AC-1", text);
+        Assert.Contains("T-09: US-08/AC-3", text);
+        Assert.DoesNotContain("T-09: US-08/AC-1", text);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class TestCoverageTests
     {
         var chain = TestData.RoomBooking().Chain!;
         var c = TestCoverage.Compute(chain, TestCoverage.Scan("BookingTests.cs", Source));
-        var text = AgentContext.ForTask(chain, "US-08.1", tests: c)!;
+        var text = AgentContext.ForTask(chain, "T-09", tests: c)!;
         Assert.Contains("Room.Tests.BookingTests.BooksAFreeRoom", text);
         Assert.Contains("Тестів ще немає", text);
     }
