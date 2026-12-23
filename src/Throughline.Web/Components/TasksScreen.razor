@@ -3,16 +3,11 @@
 @if (Id is { } id && P.Chain.Tasks.TryGetValue(id, out var task))
 {
     var ts = P.Task(id);
-    var story = P.Chain.StoryOf(task);
     <article class="pg">
         <button class="back" @onclick="() => OnGo.InvokeAsync(new View(View.TasksTab))">← Усі задачі</button>
         <h2 class="pg-title">[@id] @task.Title</h2>
         <div class="bdgs">
             <Badge Label="@Texts.TaskState(ts)" Tone="@Texts.TaskTone(ts)" Title="Стан задачі" />
-            @if (story is not null)
-            {
-                <Badge Label="@(story.Id!)" Tone="info" Title="@("Історія: " + story.Title)" OnClick="@(() => OpenStory(story.Id))" />
-            }
         </div>
         @if (P.State.Suspect.Where(x => x.Task == id).ToList() is { Count: > 0 } doubts)
         {
@@ -145,7 +140,6 @@ else
         [(All, $"усі · {tasks.Count}"), .. States.Select(s => (s, $"{Texts.TaskState(s)} · {tasks.Count(x => P.Task(x.Id!) == s)}"))];
 
 
-    private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
     private Task OpenTask(string? id) => OnGo.InvokeAsync(View.Of("task:" + id));
     private Task OpenReq(string? id) => OnGo.InvokeAsync(View.Of("req:" + id));
     private Task OpenDec(string? id) => OnGo.InvokeAsync(View.Of("dec:" + id));
