@@ -28,22 +28,42 @@
 
         @if (waiting.Count > 0)
         {
-            <div class="note warn">
-                <b>Чекає на історії:</b>
-                @foreach (var w in waiting)
-                {
-                    <button class="lnk" @onclick="() => OpenStory(w)">[@w] @P.Chain.Stories[w].Title</button>
-                }
-                <span class="mut">Почати можна, коли їх приймуть.</span>
-            </div>
+            <section class="sec">
+                <div class="sec-h"><h3>Чекає на історії</h3><span class="mut small">почати можна, коли їх приймуть</span></div>
+                <ul class="rows">
+                    @foreach (var w in waiting)
+                    {
+                        var ws = P.Story(w);
+                        <li class="row click" @onclick="() => OpenStory(w)">
+                            <div class="row-top">
+                                <code class="tag">@w</code>
+                                <span class="row-t">@P.Chain.Stories[w].Title</span>
+                                <span class="state @Texts.StoryTone(ws)">@Texts.StoryState(ws)</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
         }
-        @foreach (var d in open)
+        @if (open.Count > 0)
         {
-            var dec = P.Chain.Decisions[d];
-            <div class="note warn">
-                <b>Відкрите рішення</b> <button class="lnk" @onclick="() => OpenDec(d)">[@d] @dec.Question</button>
-                <span class="mut">Варіанти: @string.Join(" · ", dec.Options ?? []). Вирішує @(dec.Owner ?? "власник"); доти історію не віддати на перевірку.</span>
-            </div>
+            <section class="sec">
+                <div class="sec-h"><h3>Відкриті рішення</h3><span class="mut small">доки їх не ухвалено, історію не віддати на перевірку</span></div>
+                <ul class="rows">
+                    @foreach (var d in open)
+                    {
+                        var dec = P.Chain.Decisions[d];
+                        <li class="row click" @onclick="() => OpenDec(d)">
+                            <div class="row-top">
+                                <code class="tag">@d</code>
+                                <span class="row-t">@dec.Question</span>
+                                @if (dec.Owner is { } who) { <span class="mut small">ухвалює @who</span> }
+                                <span class="state warn">відкрите</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
         }
 
         <section class="sec">
