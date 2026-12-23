@@ -363,4 +363,20 @@ public class RulesTests
         Assert.Contains("duplicate-id", Errors(Load(Vision, Story, Task, "conventions: [{ id: RULE-1, text: А }, { id: RULE-1, text: Б }]")));
     }
 
+
+    [Fact]
+    public void RemovedTaskStepsAreSkippedWithAWarning()
+    {
+        var r = Load(Vision, Story, Task.Replace("covers: [US-1/AC-1]", "covers: [US-1/AC-1]\n    steps: [Старий пункт]"));
+        Assert.NotNull(r.Document);
+        Assert.Empty(Errors(r));
+        Assert.Contains(r.Diagnostics.Items, x => x.Code == "removed-field" && x.Path == "tasks[0].steps");
+    }
+
+    [Fact]
+    public void UnknownFieldIsNamed()
+    {
+        var r = Load(Vision, Story, Task.Replace("covers: [US-1/AC-1]", "covers: [US-1/AC-1]\n    due: 2027-01-01"));
+        Assert.Contains(r.Diagnostics.Items, x => x.Code == "syntax" && x.Message.Contains("«due»", StringComparison.Ordinal));
+    }
 }

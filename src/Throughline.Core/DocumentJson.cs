@@ -32,14 +32,37 @@ public static class DocumentJson
     {
         try
         {
+            json = DropRemoved(json, diagnostics);
             var doc = JsonSerializer.Deserialize<ThroughlineDocument>(json, Options);
             if (doc is null) diagnostics.Error("empty", "Файл порожній.");
             return doc;
         }
         catch (JsonException ex)
         {
-            diagnostics.Error("syntax", ex.Message, ex.Path);
+            // With invariant globalization the message is only a resource key: name the field instead.
+            var unknown = ex.Message.Contains("UnmappedJsonProperty", StringComparison.Ordinal) || ex.Message.Contains("could not be mapped", StringComparison.Ordinal);
+            var field = ex.Path is { } p ? p[(p.LastIndexOf('.') + 1)..] : null;
+            diagnostics.Error("syntax", unknown && field is not null ? $"Невідоме поле «{field}»: у форматі throughline/1 його немає." : ex.Message, ex.Path);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Fields the format had and no longer has: a document written before still opens, with a warning.
+    /// Task points (steps) were dropped: what to do is said by the criteria, how — by the code and the PR.
+    /// </summary>
+    private static string DropRemoved(string json, Diagnostics diagnostics)
+    {
+        if (!json.Contains("\"steps\"", StringComparison.Ordinal)) return json;
+        if (System.Text.Json.Nodes.JsonNode.Parse(json, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) is not System.Text.Json.Nodes.JsonObject root ||
+            root["tasks"] is not System.Text.Json.Nodes.JsonArray tasks) return json;
+        var changed = false;
+        foreach (var (task, i) in tasks.Select((t, i) => (t, i)))
+            if (task is System.Text.Json.Nodes.JsonObject t && t.Remove("steps"))
+            {
+                changed = true;
+                diagnostics.Warning("removed-field", "Пунктів виконання (steps) у форматі більше немає: їх пропущено. Що зробити, кажуть критерії; важливе з пунктів перенесіть у критерій, вимогу чи правило проєкту.", $"tasks[{i}].steps");
+            }
+        return changed ? root.ToJsonString() : json;
     }
 }
