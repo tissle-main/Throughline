@@ -25,7 +25,7 @@
         @if (src.Parts is { Count: > 0 } parts)
         {
             <section class="sec">
-                <div class="sec-h"><h3>Частини</h3><span class="mut small">посилаються на частину, якщо джерело велике</span></div>
+                <div class="sec-h"><h3>Частини</h3></div>
                 <ul class="rows wide">
                     @foreach (var part in parts)
                     {
@@ -50,7 +50,7 @@
         }
 
         <section class="sec">
-            <div class="sec-h"><h3>Що з нього виведено</h3><span class="mut small">@Count(refs.Count)</span></div>
+            <div class="sec-h"><h3>Що з нього виведено</h3></div>
             @if (refs.Count == 0)
             {
                 <p class="mut">Ще нічого: джерело чекає розбору на цілі, вимоги й відповіді на рішення.</p>

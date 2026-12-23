@@ -1,0 +1,24 @@
+@* One task in a list: its code, title, the criteria it closes, state and points done. The same on the task list and the story page. *@
+@{ var ts = P.Task(Task.Id!); }
+<li class="row click" @onclick="() => OnOpen.InvokeAsync(Task.Id)">
+    <div class="row-top">
+        <code class="tag">@Task.Id</code>
+        <div class="row-main">
+            <span class="row-t">@Task.Title</span>
+            <div class="bdgs">
+                @foreach (var c in Task.Covers ?? []) { <Badge Label="@c" Title="@(P.Chain.Criteria.TryGetValue(c, out var cr) ? cr.Criterion.Text : c)" /> }
+            </div>
+        </div>
+        <span class="state @Texts.TaskTone(ts)">@Texts.TaskState(ts)@if (Task.Steps is { Count: > 0 } points)
+            {
+                @* Points have no marks of their own yet: all of them count once the task is done. *@
+                <span class="points" title="Виконано пунктів">@(ts == TaskState.Done ? points.Count : 0)/@points.Count</span>
+            }</span>
+    </div>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public Progress P { get; set; } = null!;
+    [Parameter, EditorRequired] public WorkTask Task { get; set; } = null!;
+    [Parameter] public EventCallback<string?> OnOpen { get; set; }
+}

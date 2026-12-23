@@ -187,3 +187,5 @@ button.bdg:hover{border-color:var(--act);color:var(--act)}
 .rows.warn .row{border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
 .rows.warn .row.click:hover{background:color-mix(in srgb,var(--warn) 14%,var(--bg))}
 .state .points{margin-left:10px;color:var(--mut);font-weight:400}
+.row-top:has(.row-main)>.tick{flex:none;width:16px;height:16px;margin:0;accent-color:var(--ok)}
+.rows:has(.tick) .row-top:has(.row-main){grid-template-columns:16px var(--tag,64px) minmax(0,1fr)}

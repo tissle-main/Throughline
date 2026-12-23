@@ -3,7 +3,6 @@
 @if (Id is { } id && P.Chain.Stories.TryGetValue(id, out var story))
 {
     var st = P.Story(id);
-    var (closed, all) = P.Criteria(id);
     var role = story.As is not null && P.Chain.Roles.TryGetValue(story.As, out var r) ? r.Name : story.As;
     var waiting = P.WaitingFor(id);
     <article class="pg">
@@ -11,17 +10,13 @@
         <h2 class="pg-title">[@id] @story.Title</h2>
         <div class="bdgs">
             <Badge Label="@Texts.StoryState(st)" Tone="@Texts.StoryTone(st)" Title="Стан історії" />
-            @foreach (var g in story.Goals ?? [])
-            {
-                <Badge Label="@g" Tone="info" Title="@(P.Chain.Goals.TryGetValue(g, out var goal) ? "Ціль: " + goal.Text : "Ціль")" OnClick="@(() => OpenGoal(g))" />
-            }
         </div>
         <p class="pg-lead">Як <b>@role</b>, я хочу @story.Want@(story.SoThat is { } why ? $", щоб {why}" : "").</p>
 
         @if (waiting.Count > 0)
         {
             <section class="sec">
-                <div class="sec-h"><h3>Чекає на історії</h3><span class="mut small">почати можна, коли їх приймуть</span></div>
+                <div class="sec-h"><h3>Чекає на історії</h3></div>
                 <ul class="rows warn">
                     @foreach (var w in waiting)
                     {
@@ -39,8 +34,7 @@
         }
 
         <section class="sec">
-            <div class="sec-h"><h3>Критерії приймання</h3><span class="mut small">закрито задачами @closed/@all</span></div>
-            <div class="meter"><span style="width:@(Svg.N(all == 0 ? 0 : 100.0 * closed / all))%"></span></div>
+            <div class="sec-h"><h3>Критерії приймання</h3></div>
             <ul class="rows">
                 @foreach (var a in story.Acceptance ?? [])
                 {
@@ -48,9 +42,17 @@
                     var done = P.State.Criteria.GetValueOrDefault(key)?.Done == true;
                     <li class="row ac">
                         <div class="row-top">
+                            <input type="checkbox" class="tick" checked="@done" disabled title="@(done ? "Закрито задачами" : "Ще не закрито")" />
                             <code class="tag">@a.Id</code>
                             <div class="row-main">
                                 <span class="row-t">@a.Text</span>
+                                @if (a.Examples is { Count: > 0 } ex)
+                                {
+                                    <details class="ex">
+                                        <summary>Приклади · @ex.Count</summary>
+                                        <ul>@foreach (var e in ex) { <li>@e</li> }</ul>
+                                    </details>
+                                }
                                 @if (a.Checks is { Count: > 0 } || a.Decisions is { Count: > 0 })
                                 {
                                     <div class="bdgs">
@@ -66,20 +68,12 @@
                                         }
                                     </div>
                                 }
-                                @if (a.Examples is { Count: > 0 } ex)
-                                {
-                                    <details class="ex">
-                                        <summary>Приклади · @ex.Count</summary>
-                                        <ul>@foreach (var e in ex) { <li>@e</li> }</ul>
-                                    </details>
-                                }
                             </div>
                             @if (Tests?.Criteria.GetValueOrDefault(key) is { } marked)
                             {
                                 var (label, tone) = marked.Count == 0 ? ("без тестів", "warn") : Tests.Verified(key) ? ("тести зелені", "ok") : ("тести не зелені", "err");
                                 <Badge Label="@label" Tone="@tone" />
                             }
-                            <span class="state @(done ? "ok" : "")">@(done ? "закрито" : "")</span>
                         </div>
                     </li>
                 }
@@ -87,22 +81,11 @@
         </section>
 
         <section class="sec">
-            <div class="sec-h"><h3>Задачі</h3><span class="mut small">виконуються паралельно, кожна — гілка й PR у гілку історії</span></div>
+            <div class="sec-h"><h3>Задачі</h3></div>
             @if (P.Chain.TasksOf(story) is { Count: > 0 } tasks)
             {
                 <ul class="rows">
-                    @foreach (var t in tasks)
-                    {
-                        var ts = P.Task(t.Id!);
-                        <li class="row click" @onclick="() => OpenTask(t.Id!)">
-                            <div class="row-top">
-                                <code class="tag">@t.Id</code>
-                                <span class="row-t">@t.Title</span>
-                                @foreach (var c in t.Covers ?? []) { <Badge Label="@c[(c.IndexOf('/') + 1)..]" Title="@c" /> }
-                                <span class="state @Texts.TaskTone(ts)">@Texts.TaskState(ts)</span>
-                            </div>
-                        </li>
-                    }
+                    @foreach (var t in tasks) { <TaskRow P="P" Task="t" OnOpen="OpenTask" /> }
                 </ul>
             }
             else
@@ -111,13 +94,43 @@
             }
         </section>
 
+        @if (story.Goals is { Count: > 0 } goals)
+        {
+            <section class="sec">
+                <div class="sec-h"><h3>Цілі</h3></div>
+                <ul class="rows">
+                    @foreach (var g in goals)
+                    {
+                        var gp = P.Goal(g);
+                        <li class="row click" @onclick="() => OpenGoal(g)">
+                            <div class="row-top">
+                                <code class="tag">@g</code>
+                                <span class="row-t">@(P.Chain.Goals.GetValueOrDefault(g)?.Text ?? "Такої цілі немає.")</span>
+                                <span class="state @(gp.Stories > 0 && gp.Accepted == gp.Stories ? "ok" : "")">@gp.Accepted/@gp.Stories прийнято</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
         @if (P.Chain.Schedule is { } s && s.Waiting(id) is { Count: > 0 } next)
         {
             <section class="sec">
                 <div class="sec-h"><h3>На цю історію чекають</h3></div>
-                <div class="bdgs">
-                    @foreach (var n in next) { <Badge Label="@n" Title="@P.Chain.Stories[n].Title" OnClick="@(() => OpenStory(n))" /> }
-                </div>
+                <ul class="rows">
+                    @foreach (var n in next)
+                    {
+                        var ns = P.Story(n);
+                        <li class="row click" @onclick="() => OpenStory(n)">
+                            <div class="row-top">
+                                <code class="tag">@n</code>
+                                <span class="row-t">@P.Chain.Stories[n].Title</span>
+                                <span class="state @Texts.StoryTone(ns)">@Texts.StoryState(ns)</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
             </section>
         }
     </article>

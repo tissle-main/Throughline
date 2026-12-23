@@ -101,26 +101,7 @@ else
             <Pills Label="Показати" Options="@Options(tasks)" Value="@filter" ValueChanged="v => filter = v" />
         </div>
         <ul class="rows">
-            @foreach (var t in shown)
-            {
-                var ts = P.Task(t.Id!);
-                <li class="row click" @onclick="() => OpenTask(t.Id!)">
-                    <div class="row-top">
-                        <code class="tag">@t.Id</code>
-                        <div class="row-main">
-                            <span class="row-t">@t.Title</span>
-                            <div class="bdgs">
-                                @foreach (var c in t.Covers ?? []) { <Badge Label="@c" Title="@(P.Chain.Criteria.TryGetValue(c, out var cr) ? cr.Criterion.Text : c)" /> }
-                            </div>
-                        </div>
-                        <span class="state @Texts.TaskTone(ts)">@Texts.TaskState(ts)@if (t.Steps is { Count: > 0 } points)
-                            {
-                                @* Points have no marks of their own yet: all of them count once the task is done. *@
-                                <span class="points" title="Виконано пунктів">@(ts == TaskState.Done ? points.Count : 0)/@points.Count</span>
-                            }</span>
-                    </div>
-                </li>
-            }
+            @foreach (var t in shown) { <TaskRow P="P" Task="t" OnOpen="OpenTask" /> }
         </ul>
         @if (shown.Count == 0) { <p class="mut">Таких задач немає.</p> }
     </article>

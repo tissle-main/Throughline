@@ -16,7 +16,7 @@
         @if (req.Target is { } target) { <p><span class="mut">Цільове значення:</span> <b>@target</b></p> }
 
         <section class="sec">
-            <div class="sec-h"><h3>Перевіряють критерії</h3><span class="mut small">вимога виконана, коли прийнято історії всіх цих критеріїв</span></div>
+            <div class="sec-h"><h3>Перевіряють критерії</h3></div>
             @if (P.Chain.CriteriaChecking(id) is { Count: > 0 } keys)
             {
                 <ul class="rows wide">

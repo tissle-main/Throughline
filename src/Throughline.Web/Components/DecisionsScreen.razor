@@ -19,7 +19,7 @@
         @if (dec.Options is { Count: > 0 } options)
         {
             <section class="sec">
-                <div class="sec-h"><h3>Варіанти</h3><span class="mut small">підказка автора питання; відповідь ними не обмежена</span></div>
+                <div class="sec-h"><h3>Варіанти</h3></div>
                 <ul class="rows">
                     @foreach (var o in options)
                     {
@@ -48,7 +48,7 @@
         }
 
         <section class="sec">
-            <div class="sec-h"><h3>Критерії</h3><span class="mut small">@(state == Open ? "відповідь може їх змінити; їхні задачі чекають" : "залежать від цього рішення")</span></div>
+            <div class="sec-h"><h3>Критерії</h3></div>
             @if (criteria.Count > 0)
             {
                 <ul class="rows wide">

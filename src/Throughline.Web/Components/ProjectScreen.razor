@@ -18,7 +18,7 @@
     }
 
     <section class="sec" id="goals">
-        <div class="sec-h"><h3>Цілі</h3><span class="mut small">стан — скільки історій цілі прийнято</span></div>
+        <div class="sec-h"><h3>Цілі</h3></div>
         <ul class="rows">
             @foreach (var g in v?.Goals ?? [])
             {
@@ -42,7 +42,7 @@
     </section>
 
     <section class="sec" id="roles">
-        <div class="sec-h"><h3>Ролі</h3><span class="mut small">від чийого імені пишуться історії</span></div>
+        <div class="sec-h"><h3>Ролі</h3></div>
         <ul class="rows">
             @foreach (var r in v?.Roles ?? [])
             {
@@ -75,7 +75,7 @@
     @if (doc.DefinitionOfDone is { Count: > 0 } dod)
     {
         <section class="sec">
-            <div class="sec-h"><h3>Definition of Done</h3><span class="mut small">для кожної задачі</span></div>
+            <div class="sec-h"><h3>Definition of Done</h3></div>
             <ul class="plain">@foreach (var x in dod) { <li><code>@x.Id</code> @x.Text</li> }</ul>
         </section>
     }
@@ -83,7 +83,7 @@
     @if (doc.Conventions is { Count: > 0 } rules)
     {
         <section class="sec">
-            <div class="sec-h"><h3>Правила проєкту</h3><span class="mut small">контекст для людей і агентів</span></div>
+            <div class="sec-h"><h3>Правила проєкту</h3></div>
             <ul class="plain">@foreach (var x in rules) { <li><code>@x.Id</code> @x.Text</li> }</ul>
         </section>
     }
