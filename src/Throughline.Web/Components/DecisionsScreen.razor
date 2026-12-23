@@ -16,14 +16,6 @@
         </div>
         @if (dec.Description is { } about) { <p class="pg-lead">@about</p> }
 
-        @if (state == Open)
-        {
-            <div class="note warn">
-                <b>Ще не ухвалено.</b>
-                <span class="mut">Поки його немає, задачі його критеріїв чекають, а їхні історії не віддати на перевірку.</span>
-            </div>
-        }
-
         @if (dec.Options is { Count: > 0 } options)
         {
             <section class="sec">
