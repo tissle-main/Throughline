@@ -36,47 +36,7 @@
         <section class="sec">
             <div class="sec-h"><h3>Критерії приймання</h3></div>
             <ul class="rows">
-                @foreach (var a in story.Acceptance ?? [])
-                {
-                    var key = Chain.Key(id, a.Id);
-                    var done = P.State.Criteria.GetValueOrDefault(key)?.Done == true;
-                    <li class="row ac">
-                        <div class="row-top">
-                            <input type="checkbox" class="tick" checked="@done" disabled title="@(done ? "Закрито задачами" : "Ще не закрито")" />
-                            <code class="tag">@a.Id</code>
-                            <div class="row-main">
-                                <span class="row-t">@a.Text</span>
-                                @if (a.Examples is { Count: > 0 } ex)
-                                {
-                                    <details class="ex">
-                                        <summary>Приклади · @ex.Count</summary>
-                                        <ul>@foreach (var e in ex) { <li>@e</li> }</ul>
-                                    </details>
-                                }
-                                @if (a.Checks is { Count: > 0 } || a.Decisions is { Count: > 0 })
-                                {
-                                    <div class="bdgs">
-                                        @foreach (var q in a.Checks ?? [])
-                                        {
-                                            <Badge Label="@q" Title="@(P.Chain.Requirements.TryGetValue(q, out var req) ? "Вимога: " + req.Title : "Вимога")" OnClick="@(() => OpenReq(q))" />
-                                        }
-                                        @foreach (var d in a.Decisions ?? [])
-                                        {
-                                            var cur = P.Chain.Current(d);
-                                            var dec = P.Chain.Decisions.GetValueOrDefault(cur);
-                                            <Badge Label="@cur" Tone="@(dec?.IsOpen == true ? "warn" : "ok")" Title="@(dec is null ? "Рішення" : (dec.IsOpen ? "Залежить від відкритого рішення: " : "Ухвалене рішення: ") + dec.Question)" OnClick="@(() => OpenDec(cur))" />
-                                        }
-                                    </div>
-                                }
-                            </div>
-                            @if (Tests?.Criteria.GetValueOrDefault(key) is { } marked)
-                            {
-                                var (label, tone) = marked.Count == 0 ? ("без тестів", "warn") : Tests.Verified(key) ? ("тести зелені", "ok") : ("тести не зелені", "err");
-                                <Badge Label="@label" Tone="@tone" />
-                            }
-                        </div>
-                    </li>
-                }
+                @foreach (var a in story.Acceptance ?? []) { <CriterionRow P="P" Story="@id" Criterion="a" Tests="Tests" OnGo="OnGo" /> }
             </ul>
         </section>
 
@@ -187,8 +147,5 @@ else
 
     private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
     private Task OpenTask(string? id) => OnGo.InvokeAsync(View.Of("task:" + id));
-    private Task OpenReq(string? id) => OnGo.InvokeAsync(View.Of("req:" + id));
-    private Task OpenSrc(string? id) => OnGo.InvokeAsync(View.Of("src:" + id));
     private Task OpenGoal(string? id) => OnGo.InvokeAsync(View.Of("goal:" + id));
-    private Task OpenDec(string? id) => OnGo.InvokeAsync(View.Of("dec:" + id));
 }

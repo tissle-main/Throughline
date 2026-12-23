@@ -6,7 +6,8 @@
         <div class="row-main">
             <span class="row-t">@Task.Title</span>
             <div class="bdgs">
-                @foreach (var c in Task.Covers ?? []) { <Badge Label="@c" Title="@(P.Chain.Criteria.TryGetValue(c, out var cr) ? cr.Criterion.Text : c)" /> }
+                @if (Task.Story is { } sid) { <Badge Label="@sid" Tone="info" Title="@(P.Chain.Stories.GetValueOrDefault(sid)?.Title)" /> }
+                @foreach (var c in Task.Covers ?? []) { <Badge Label="@c[(c.IndexOf('/') + 1)..]" Title="@(P.Chain.Criteria.TryGetValue(c, out var cr) ? cr.Criterion.Text : c)" /> }
             </div>
         </div>
         <span class="state"><Badge Label="@Texts.TaskState(ts)" Tone="@Texts.TaskTone(ts)" />@if (Task.Steps is { Count: > 0 } points)

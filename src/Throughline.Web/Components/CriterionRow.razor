@@ -1,0 +1,51 @@
+@* One acceptance criterion: a tick when tasks close it, its code, text, examples, then the requirements and decisions it rests on, and its tests. The same on the story and the task page. *@
+@{
+    var key = Chain.Key(Story, Criterion.Id);
+    var done = P.State.Criteria.GetValueOrDefault(key)?.Done == true;
+}
+<li class="row ac">
+    <div class="row-top">
+        <input type="checkbox" class="tick" checked="@done" disabled title="@(done ? "Закрито задачами" : "Ще не закрито")" />
+        <code class="tag">@Criterion.Id</code>
+        <div class="row-main">
+            <span class="row-t">@Criterion.Text</span>
+            @if (Criterion.Examples is { Count: > 0 } ex)
+            {
+                <details class="ex">
+                    <summary>Приклади · @ex.Count</summary>
+                    <ul>@foreach (var e in ex) { <li>@e</li> }</ul>
+                </details>
+            }
+            @if (Criterion.Checks is { Count: > 0 } || Criterion.Decisions is { Count: > 0 })
+            {
+                <div class="bdgs">
+                    @foreach (var q in Criterion.Checks ?? [])
+                    {
+                        <Badge Label="@q" Title="@(P.Chain.Requirements.TryGetValue(q, out var req) ? "Вимога: " + req.Title : "Вимога")" OnClick="@(() => Go("req:" + q))" />
+                    }
+                    @foreach (var d in Criterion.Decisions ?? [])
+                    {
+                        var cur = P.Chain.Current(d);
+                        var dec = P.Chain.Decisions.GetValueOrDefault(cur);
+                        <Badge Label="@cur" Tone="@(dec?.IsOpen == true ? "warn" : "ok")" Title="@(dec is null ? "Рішення" : (dec.IsOpen ? "Залежить від відкритого рішення: " : "Ухвалене рішення: ") + dec.Question)" OnClick="@(() => Go("dec:" + cur))" />
+                    }
+                </div>
+            }
+        </div>
+        @if (Tests?.Criteria.GetValueOrDefault(key) is { } marked)
+        {
+            var (label, tone) = marked.Count == 0 ? ("без тестів", "warn") : Tests.Verified(key) ? ("тести зелені", "ok") : ("тести не зелені", "err");
+            <Badge Label="@label" Tone="@tone" />
+        }
+    </div>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public Progress P { get; set; } = null!;
+    [Parameter, EditorRequired] public string Story { get; set; } = "";
+    [Parameter, EditorRequired] public AcceptanceCriterion Criterion { get; set; } = null!;
+    [Parameter] public TestCoverage? Tests { get; set; }
+    [Parameter] public EventCallback<View> OnGo { get; set; }
+
+    private Task Go(string key) => OnGo.InvokeAsync(View.Of(key));
+}
