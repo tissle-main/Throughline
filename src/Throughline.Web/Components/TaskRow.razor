@@ -1,14 +1,9 @@
-@* One task of a story: its code, title, the criteria of the story it closes and its state. Tasks have no page of their own. *@
+@* One task of a story: its code, title and state. Tasks have no page of their own. *@
 @{ var ts = P.Task(Task.Id!); }
 <li class="row">
     <div class="row-top">
         <code class="tag">@Task.Id</code>
-        <div class="row-main">
-            <span class="row-t">@Task.Title</span>
-            <div class="bdgs">
-                @foreach (var c in Task.Covers ?? []) { <Badge Label="@c[(c.IndexOf('/') + 1)..]" Title="@(P.Chain.Criteria.TryGetValue(c, out var cr) ? cr.Criterion.Text : c)" /> }
-            </div>
-        </div>
+        <span class="row-t">@Task.Title</span>
         <span class="state"><Badge Label="@Texts.TaskState(ts)" Tone="@Texts.TaskTone(ts)" /></span>
     </div>
 </li>
