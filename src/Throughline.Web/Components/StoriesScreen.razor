@@ -49,7 +49,7 @@
         {
             <section class="sec">
                 <div class="sec-h"><h3>Відкриті рішення</h3><span class="mut small">доки їх не ухвалено, історію не віддати на перевірку</span></div>
-                <ul class="rows">
+                <ul class="rows warn">
                     @foreach (var d in open)
                     {
                         var dec = P.Chain.Decisions[d];
@@ -57,7 +57,6 @@
                             <div class="row-top">
                                 <code class="tag">@d</code>
                                 <span class="row-t">@dec.Question</span>
-                                @if (dec.Owner is { } who) { <span class="mut small">ухвалює @who</span> }
                                 <span class="state warn">відкрите</span>
                             </div>
                         </li>

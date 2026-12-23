@@ -180,3 +180,6 @@ button.bdg:hover{border-color:var(--act);color:var(--act)}
 .fields dd{margin:0}
 .plain{margin:0;padding-left:20px;font-size:14px;line-height:1.6}
 .sec>.btn{align-self:flex-start}
+.rows.warn{border-color:color-mix(in srgb,var(--warn) 40%,transparent);background:color-mix(in srgb,var(--warn) 8%,var(--bg))}
+.rows.warn .row{border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
+.rows.warn .row.click:hover{background:color-mix(in srgb,var(--warn) 14%,var(--bg))}
