@@ -55,31 +55,33 @@
 
         <section class="sec">
             <div class="sec-h"><h3>Закриває</h3></div>
-            <ul class="rows">
+            <ul class="rows wide">
                 @foreach (var key in task.Covers ?? [])
                 {
                     var c = P.Chain.Criteria.GetValueOrDefault(key);
                     <li class="row">
                         <div class="row-top">
                             <code class="tag">@key</code>
-                            <span class="row-t">@(c.Criterion?.Text ?? "Такого критерію немає.")</span>
-                        </div>
-                        @if (c.Criterion?.Checks is { Count: > 0 } checks)
-                        {
-                            <div class="bdgs">
-                                @foreach (var q in checks)
+                            <div class="row-main">
+                                <span class="row-t">@(c.Criterion?.Text ?? "Такого критерію немає.")</span>
+                                @if (c.Criterion?.Checks is { Count: > 0 } checks)
                                 {
-                                    <Badge Label="@q" Title="@(P.Chain.Requirements.GetValueOrDefault(q)?.Title)" OnClick="@(() => OpenReq(q))" />
+                                    <div class="bdgs">
+                                        @foreach (var q in checks)
+                                        {
+                                            <Badge Label="@q" Title="@(P.Chain.Requirements.GetValueOrDefault(q)?.Title)" OnClick="@(() => OpenReq(q))" />
+                                        }
+                                    </div>
+                                }
+                                @if (c.Criterion?.Examples is { Count: > 0 } ex)
+                                {
+                                    <details class="ex">
+                                        <summary>Приклади · @ex.Count</summary>
+                                        <ul>@foreach (var e in ex) { <li>@e</li> }</ul>
+                                    </details>
                                 }
                             </div>
-                        }
-                        @if (c.Criterion?.Examples is { Count: > 0 } ex)
-                        {
-                            <details class="ex">
-                                <summary>Приклади · @ex.Count</summary>
-                                <ul>@foreach (var e in ex) { <li>@e</li> }</ul>
-                            </details>
-                        }
+                        </div>
                     </li>
                 }
             </ul>

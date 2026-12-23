@@ -19,7 +19,7 @@
             <div class="sec-h"><h3>Перевіряють критерії</h3><span class="mut small">вимога виконана, коли прийнято історії всіх цих критеріїв</span></div>
             @if (P.Chain.CriteriaChecking(id) is { Count: > 0 } keys)
             {
-                <ul class="rows">
+                <ul class="rows wide">
                     @foreach (var key in keys)
                     {
                         var (story, criterion) = P.Chain.Criteria[key];
@@ -27,10 +27,12 @@
                         <li class="row click" @onclick="() => OpenStory(story.Id)">
                             <div class="row-top">
                                 <code class="tag">@key</code>
-                                <span class="row-t">@criterion.Text</span>
+                                <div class="row-main">
+                                    <span class="row-t">@criterion.Text</span>
+                                    <div class="mut small">[@story.Id] @story.Title</div>
+                                </div>
                                 <span class="state @Texts.StoryTone(st)">@Texts.StoryState(st)</span>
                             </div>
-                            <div class="mut small">[@story.Id] @story.Title</div>
                         </li>
                     }
                 </ul>

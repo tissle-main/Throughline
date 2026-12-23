@@ -57,7 +57,25 @@
                     <li class="row ac">
                         <div class="row-top">
                             <code class="tag">@a.Id</code>
-                            <span class="row-t">@a.Text</span>
+                            <div class="row-main">
+                                <span class="row-t">@a.Text</span>
+                                @if (a.Checks is { Count: > 0 })
+                                {
+                                    <div class="bdgs">
+                                        @foreach (var q in a.Checks)
+                                        {
+                                            <Badge Label="@q" Title="@(P.Chain.Requirements.TryGetValue(q, out var req) ? "Вимога: " + req.Title : "Вимога")" OnClick="@(() => OpenReq(q))" />
+                                        }
+                                    </div>
+                                }
+                                @if (a.Examples is { Count: > 0 } ex)
+                                {
+                                    <details class="ex">
+                                        <summary>Приклади · @ex.Count</summary>
+                                        <ul>@foreach (var e in ex) { <li>@e</li> }</ul>
+                                    </details>
+                                }
+                            </div>
                             @if (Tests?.Criteria.GetValueOrDefault(key) is { } marked)
                             {
                                 var (label, tone) = marked.Count == 0 ? ("без тестів", "warn") : Tests.Verified(key) ? ("тести зелені", "ok") : ("тести не зелені", "err");
@@ -65,22 +83,6 @@
                             }
                             <span class="state @(done ? "ok" : "")">@(done ? "закрито" : "")</span>
                         </div>
-                        @if (a.Checks is { Count: > 0 })
-                        {
-                            <div class="bdgs">
-                                @foreach (var q in a.Checks)
-                                {
-                                    <Badge Label="@q" Title="@(P.Chain.Requirements.TryGetValue(q, out var req) ? "Вимога: " + req.Title : "Вимога")" OnClick="@(() => OpenReq(q))" />
-                                }
-                            </div>
-                        }
-                        @if (a.Examples is { Count: > 0 } ex)
-                        {
-                            <details class="ex">
-                                <summary>Приклади · @ex.Count</summary>
-                                <ul>@foreach (var e in ex) { <li>@e</li> }</ul>
-                            </details>
-                        }
                     </li>
                 }
             </ul>
