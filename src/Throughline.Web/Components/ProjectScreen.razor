@@ -26,9 +26,13 @@
                 <li class="row @(Focus == "goal:" + g.Id ? "sel" : "")" id="@("goal-" + g.Id)">
                     <div class="row-top">
                         <code class="tag">@g.Id</code>
-                        <span class="row-t">@g.Text</span>
-                        @if (g.Priority is { } pr) { <Badge Label="@Texts.PriorityName(pr)" Tone="info" Title="Пріоритет" /> }
-                        <SourceBadges Chain="P.Chain" Refs="g.Sources" OnGo="OnGo" />
+                        <div class="row-main">
+                            <span class="row-t">@g.Text</span>
+                            <div class="bdgs">
+                                @if (g.Priority is { } pr) { <Badge Label="@Texts.PriorityName(pr)" Tone="info" Title="Пріоритет" /> }
+                                <SourceBadges Chain="P.Chain" Refs="g.Sources" OnGo="OnGo" />
+                            </div>
+                        </div>
                         <span class="state @(gp.Stories > 0 && gp.Accepted == gp.Stories ? "ok" : "")">@gp.Accepted/@gp.Stories прийнято</span>
                     </div>
                     <div class="meter"><span style="width:@(Svg.N(gp.Stories == 0 ? 0 : 100.0 * gp.Accepted / gp.Stories))%"></span></div>

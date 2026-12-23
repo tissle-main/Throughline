@@ -139,9 +139,13 @@ else
                 <li class="row click" @onclick="() => OpenStory(s.Id!)">
                     <div class="row-top">
                         <code class="tag">@s.Id</code>
-                        <span class="row-t">@s.Title</span>
-                        @foreach (var g in s.Goals ?? []) { <Badge Label="@g" Tone="info" Title="@(P.Chain.Goals.GetValueOrDefault(g)?.Text)" /> }
-                        @if (P.Chain.OpenDecisions(s.Decisions).Count > 0) { <Badge Label="рішення" Tone="warn" Title="Чекає відкритого рішення" /> }
+                        <div class="row-main">
+                            <span class="row-t">@s.Title</span>
+                            <div class="bdgs">
+                                @foreach (var g in s.Goals ?? []) { <Badge Label="@g" Tone="info" Title="@(P.Chain.Goals.GetValueOrDefault(g)?.Text)" /> }
+                                @if (P.Chain.OpenDecisions(s.Decisions).Count > 0) { <Badge Label="рішення" Tone="warn" Title="Чекає відкритого рішення" /> }
+                            </div>
+                        </div>
                         <span class="mut small">@closed/@all</span>
                         <span class="state @Texts.StoryTone(st)">@Texts.StoryState(st)</span>
                     </div>

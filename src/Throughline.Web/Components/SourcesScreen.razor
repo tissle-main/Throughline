@@ -60,8 +60,10 @@
                     <li class="row @(type == "dec" ? "" : "click")" @onclick="() => OpenRef(key)">
                         <div class="row-top">
                             <code class="tag">@rid</code>
-                            <span class="row-t">@Title(key)</span>
-                            <Badge Label="@Kind(type)" />
+                            <div class="row-main">
+                                <span class="row-t">@Title(key)</span>
+                                <div class="bdgs"><Badge Label="@Kind(type)" /></div>
+                            </div>
                         </div>
                     </li>
                 }
@@ -84,10 +86,14 @@ else
                 <li class="row click" @onclick="() => OpenSrc(s.Id)">
                     <div class="row-top">
                         <code class="tag">@s.Id</code>
-                        <span class="row-t">@s.Title</span>
-                        @if (s.Kind is { } k) { <Badge Label="@k" /> }
-                        @if (P.Chain.ReplacedBy.ContainsKey(s.Id!)) { <Badge Label="замінено" Tone="warn" /> }
-                        @if (s.Parts is { Count: > 0 } parts) { <span class="mut small">@parts.Count @Svg.Plural(parts.Count, "частина", "частини", "частин")</span> }
+                        <div class="row-main">
+                            <span class="row-t">@s.Title</span>
+                            <div class="bdgs">
+                                @if (s.Kind is { } k) { <Badge Label="@k" /> }
+                                @if (P.Chain.ReplacedBy.ContainsKey(s.Id!)) { <Badge Label="замінено" Tone="warn" /> }
+                                @if (s.Parts is { Count: > 0 } parts) { <span class="mut small">@parts.Count @Svg.Plural(parts.Count, "частина", "частини", "частин")</span> }
+                            </div>
+                        </div>
                         <span class="state @(n == 0 ? "warn" : "info")">@Count(n)</span>
                     </div>
                 </li>

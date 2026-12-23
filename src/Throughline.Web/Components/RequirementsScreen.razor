@@ -65,9 +65,13 @@ else
                 <li class="row click" @onclick="() => OpenReq(r.Id)">
                     <div class="row-top">
                         <code class="tag">@r.Id</code>
-                        <span class="row-t">@r.Title</span>
-                        @if (kind == All) { <Badge Label="@Texts.KindName(r.Kind)" /> }
-                        <SourceBadges Chain="P.Chain" Refs="r.Sources" OnGo="OnGo" />
+                        <div class="row-main">
+                            <span class="row-t">@r.Title</span>
+                            <div class="bdgs">
+                                @if (kind == All) { <Badge Label="@Texts.KindName(r.Kind)" /> }
+                                <SourceBadges Chain="P.Chain" Refs="r.Sources" OnGo="OnGo" />
+                            </div>
+                        </div>
                         <span class="state @Texts.RequirementTone(rp.State)">@Texts.RequirementState(rp.State)@(rp.Criteria > 0 ? $" · {rp.Accepted}/{rp.Criteria}" : "")</span>
                     </div>
                 </li>

@@ -109,9 +109,13 @@ else
                 <li class="row click" @onclick="() => OpenTask(t.Id!)">
                     <div class="row-top">
                         <code class="tag">@t.Id</code>
-                        <span class="row-t">@t.Title</span>
-                        @if (t.Story is { } sid) { <Badge Label="@sid" Tone="info" Title="@(P.Chain.Stories.GetValueOrDefault(sid)?.Title)" /> }
-                        @foreach (var c in t.Covers ?? []) { <Badge Label="@c[(c.IndexOf('/') + 1)..]" Title="@c" /> }
+                        <div class="row-main">
+                            <span class="row-t">@t.Title</span>
+                            <div class="bdgs">
+                                @if (t.Story is { } sid) { <Badge Label="@sid" Tone="info" Title="@(P.Chain.Stories.GetValueOrDefault(sid)?.Title)" /> }
+                                @foreach (var c in t.Covers ?? []) { <Badge Label="@c[(c.IndexOf('/') + 1)..]" Title="@c" /> }
+                            </div>
+                        </div>
                         <span class="state @Texts.TaskTone(ts)">@Texts.TaskState(ts)</span>
                     </div>
                 </li>
