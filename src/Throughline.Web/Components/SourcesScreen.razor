@@ -17,10 +17,13 @@
                 <Badge Label="@("замінює " + old)" Tone="info" OnClick="@(() => OpenSrc(old))" />
             }
         </div>
-        <dl class="fields">
-            @if (src.From is { } from) { <dt>Від кого</dt><dd>@from</dd> }
-            <dt>Файл</dt><dd>@if (src.File is { } file) { <code>@file</code> } else { <span class="mut">не покладено — лише опис</span> }</dd>
-        </dl>
+        <section class="sec">
+            <div class="sec-h"><h3>Джерело</h3></div>
+            <dl class="fields card">
+                @if (src.From is { } from) { <dt>Від кого</dt><dd>@from</dd> }
+                <dt>Файл</dt><dd>@if (src.File is { } file) { <code>@file</code> } else { <span class="mut">не покладено — лише опис</span> }</dd>
+            </dl>
+        </section>
 
         @if (src.Parts is { Count: > 0 } parts)
         {

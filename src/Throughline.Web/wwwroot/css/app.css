@@ -190,3 +190,6 @@ button.bdg:hover{border-color:var(--act);color:var(--act)}
 .row-top:has(.row-main)>.tick{flex:none;width:16px;height:16px;margin:0;accent-color:var(--ok)}
 .rows:has(.tick) .row-top:has(.row-main){grid-template-columns:16px var(--tag,64px) minmax(0,1fr)}
 .state .bdg{font-weight:400}
+.card{background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.card>p{margin:0}
+dl.card{display:grid}

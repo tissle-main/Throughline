@@ -9,12 +9,26 @@
         <h2>@(v?.Product ?? "Проєкт")</h2>
         @if (v?.Owner is { } owner) { <span class="mut small">Власник бачення: @owner</span> }
     </div>
-    @if (v?.Problem is { } problem) { <p class="pg-lead"><span class="mut">Проблема.</span> @problem</p> }
-    @if (v?.Value is { } value) { <p class="pg-lead"><span class="mut">Цінність.</span> @value</p> }
+    @if (v?.Problem is { } problem)
+    {
+        <section class="sec">
+            <div class="sec-h"><h3>Проблема</h3></div>
+            <div class="card"><p class="pg-lead">@problem</p></div>
+        </section>
+    }
+    @if (v?.Value is { } value)
+    {
+        <section class="sec">
+            <div class="sec-h"><h3>Цінність</h3></div>
+            <div class="card"><p class="pg-lead">@value</p></div>
+        </section>
+    }
     @if (v?.OutOfScope is { Count: > 0 } outside)
     {
-        <p class="mut small">Поза межами:</p>
-        <ul class="plain">@foreach (var x in outside) { <li>@x</li> }</ul>
+        <section class="sec">
+            <div class="sec-h"><h3>Поза межами</h3></div>
+            <div class="card"><ul class="plain">@foreach (var x in outside) { <li>@x</li> }</ul></div>
+        </section>
     }
 
     <section class="sec" id="goals">
@@ -62,7 +76,7 @@
     {
         <section class="sec">
             <div class="sec-h"><h3>Словник</h3></div>
-            <dl class="fields">
+            <dl class="fields card">
                 @foreach (var t in glossary)
                 {
                     <dt>@t.Term</dt>
@@ -76,7 +90,7 @@
     {
         <section class="sec">
             <div class="sec-h"><h3>Definition of Done</h3></div>
-            <ul class="plain">@foreach (var x in dod) { <li><code>@x.Id</code> @x.Text</li> }</ul>
+            <div class="card"><ul class="plain">@foreach (var x in dod) { <li><code>@x.Id</code> @x.Text</li> }</ul></div>
         </section>
     }
 
@@ -84,7 +98,7 @@
     {
         <section class="sec">
             <div class="sec-h"><h3>Правила проєкту</h3></div>
-            <ul class="plain">@foreach (var x in rules) { <li><code>@x.Id</code> @x.Text</li> }</ul>
+            <div class="card"><ul class="plain">@foreach (var x in rules) { <li><code>@x.Id</code> @x.Text</li> }</ul></div>
         </section>
     }
 </article>

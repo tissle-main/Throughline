@@ -7,13 +7,18 @@
         <button class="back" @onclick="() => OnGo.InvokeAsync(new View(View.RequirementsTab))">← Усі вимоги</button>
         <h2 class="pg-title">[@id] @req.Title</h2>
         <div class="bdgs">
-            <Badge Label="@(Texts.RequirementState(rp.State) + (rp.Criteria > 0 ? $" · {rp.Accepted}/{rp.Criteria}" : ""))" Tone="@Texts.RequirementTone(rp.State)" Title="Стан: скільки критеріїв, що її перевіряють, прийнято" />
+            <Badge Label="@Texts.RequirementState(rp.State)" Tone="@Texts.RequirementTone(rp.State)" Title="Стан вимоги" />
             <Badge Label="@Texts.KindName(req.Kind)" />
             @if (req.Priority is { } pr) { <Badge Label="@Texts.PriorityName(pr)" Tone="info" Title="Пріоритет" /> }
             <SourceBadges Chain="P.Chain" Refs="req.Sources" OnGo="OnGo" />
         </div>
-        <p class="pg-lead">@req.Text</p>
-        @if (req.Target is { } target) { <p><span class="mut">Цільове значення:</span> <b>@target</b></p> }
+        <section class="sec">
+            <div class="sec-h"><h3>Опис</h3></div>
+            <div class="card">
+            <p class="pg-lead">@req.Text</p>
+            @if (req.Target is { } target) { <p><span class="mut">Цільове значення:</span> <b>@target</b></p> }
+        </div>
+        </section>
 
         <section class="sec">
             <div class="sec-h"><h3>Перевіряють критерії</h3></div>

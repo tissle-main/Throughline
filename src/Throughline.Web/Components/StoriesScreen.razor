@@ -11,7 +11,10 @@
         <div class="bdgs">
             <Badge Label="@Texts.StoryState(st)" Tone="@Texts.StoryTone(st)" Title="Стан історії" />
         </div>
-        <p class="pg-lead">Як <b>@role</b>, я хочу @story.Want@(story.SoThat is { } why ? $", щоб {why}" : "").</p>
+        <section class="sec">
+            <div class="sec-h"><h3>Історія</h3></div>
+            <div class="card"><p class="pg-lead">Як <b>@role</b>, я хочу @story.Want@(story.SoThat is { } why ? $", щоб {why}" : "").</p></div>
+        </section>
 
         @if (waiting.Count > 0)
         {

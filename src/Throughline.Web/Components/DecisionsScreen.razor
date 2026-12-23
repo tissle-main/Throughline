@@ -14,7 +14,13 @@
             @if (dec.Supersedes is { } old) { <Badge Label="@("замінює " + old)" Tone="info" OnClick="@(() => OpenDec(old))" /> }
             <SourceBadges Chain="P.Chain" Refs="dec.Sources" OnGo="OnGo" />
         </div>
-        @if (dec.Description is { } about) { <p class="pg-lead">@about</p> }
+        @if (dec.Description is { } about)
+        {
+            <section class="sec">
+                <div class="sec-h"><h3>Проблема</h3></div>
+                <div class="card"><p class="pg-lead">@about</p></div>
+            </section>
+        }
 
         @if (dec.Options is { Count: > 0 } options)
         {
@@ -39,7 +45,7 @@
         {
             <section class="sec">
                 <div class="sec-h"><h3>Рішення</h3></div>
-                <dl class="fields">
+                <dl class="fields card">
                     <dt>Вибір</dt><dd><b>@dec.Choice</b></dd>
                     @if (dec.Rationale is { } why) { <dt>Чому</dt><dd>@why</dd> }
                     @if (dec.Consequences is { } then) { <dt>Наслідки</dt><dd>@then</dd> }
