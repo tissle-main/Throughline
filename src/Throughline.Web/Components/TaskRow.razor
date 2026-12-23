@@ -1,12 +1,11 @@
-@* One task in a list: its code, title, the criteria it closes, and state. The same on the task list and the story page. *@
+@* One task of a story: its code, title, the criteria of the story it closes and its state. Tasks have no page of their own. *@
 @{ var ts = P.Task(Task.Id!); }
-<li class="row click" @onclick="() => OnOpen.InvokeAsync(Task.Id)">
+<li class="row">
     <div class="row-top">
         <code class="tag">@Task.Id</code>
         <div class="row-main">
             <span class="row-t">@Task.Title</span>
             <div class="bdgs">
-                @if (Task.Story is { } sid) { <Badge Label="@sid" Tone="info" Title="@(P.Chain.Stories.GetValueOrDefault(sid)?.Title)" /> }
                 @foreach (var c in Task.Covers ?? []) { <Badge Label="@c[(c.IndexOf('/') + 1)..]" Title="@(P.Chain.Criteria.TryGetValue(c, out var cr) ? cr.Criterion.Text : c)" /> }
             </div>
         </div>
@@ -17,5 +16,4 @@
 @code {
     [Parameter, EditorRequired] public Progress P { get; set; } = null!;
     [Parameter, EditorRequired] public WorkTask Task { get; set; } = null!;
-    [Parameter] public EventCallback<string?> OnOpen { get; set; }
 }

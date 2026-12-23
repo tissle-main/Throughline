@@ -127,9 +127,6 @@
                 case View.DecisionsTab:
                     <DecisionsScreen P="p" Id="@id" OnGo="Open" />
                     break;
-                case View.TasksTab:
-                    <TasksScreen P="p" Tests="tests" Id="@id" OnGo="Open" />
-                    break;
                 default:
                     <StoriesScreen P="p" Tests="tests" Id="@id" OnGo="Open" />
                     break;
@@ -173,7 +170,7 @@
     protected override void OnInitialized()
     {
         Show(Sample(), SampleName, keepUrl: true, save: false);
-        // A link can open a tab and an element directly: ?tab=tasks&node=task:T-12.
+        // A link can open a tab and an element directly: ?tab=reqs&node=req:REQ-016.
         var view = ViewFromUri(Nav.Uri);
         ShowView(view);
         trail.Reset(view);
@@ -442,8 +439,8 @@
     {
         var query = Query(uri);
         string? Get(string key) => query.GetValueOrDefault(key) is { Length: > 0 } v ? v : null;
-        // Old screens (overview, decisions, checks, client, links, editor, plan) open the stories, the centre of the work.
-        var asked = Get("tab") == "plan" ? View.TasksTab : Get("tab");
+        // Old screens (overview, checks, client, links, editor, plan, tasks) open the stories, the centre of the work.
+        var asked = Get("tab");
         var tab = asked is not null && View.Screens.Contains(asked) ? asked : View.StoriesTab;
         return new View(tab, Get("node"));
     }

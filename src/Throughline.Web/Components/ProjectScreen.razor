@@ -112,7 +112,6 @@
     [Parameter] public EventCallback<View> OnGo { get; set; }
 
     private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
-    private Task OpenTask(string? id) => OnGo.InvokeAsync(View.Of("task:" + id));
     private Task OpenReq(string? id) => OnGo.InvokeAsync(View.Of("req:" + id));
     private Task OpenSrc(string? id) => OnGo.InvokeAsync(View.Of("src:" + id));
     private Task OpenGoal(string? id) => OnGo.InvokeAsync(View.Of("goal:" + id));
