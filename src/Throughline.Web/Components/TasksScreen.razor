@@ -1,5 +1,4 @@
 @* Tasks: how a story is done. A task belongs to one story; its page has its points of work and the criteria it closes. *@
-@inject IJSRuntime JS
 
 @if (Id is { } id && P.Chain.Tasks.TryGetValue(id, out var task))
 {
@@ -87,12 +86,6 @@
             </ul>
         </section>
 
-        <section class="sec">
-            <div class="sec-h"><h3>Для агента</h3></div>
-            <p class="mut small">Усе, що потрібно для задачі одним текстом: критерії, вимоги, рішення, кого питати, правила проєкту.</p>
-            <button class="btn" @onclick="() => Copy(id)">@(copied == id ? "Скопійовано" : "Копіювати контекст для агента")</button>
-            <p class="mut small">Гілка <code>@id-…</code> від гілки історії@(story is null ? "" : $" {story.Id}"), у PR — <code>Closes: @id</code>.</p>
-        </section>
     </article>
 }
 else
@@ -129,26 +122,17 @@ else
 
 @code {
     [Parameter, EditorRequired] public Progress P { get; set; } = null!;
-    [Parameter] public TestCoverage? Tests { get; set; }
     [Parameter] public string? Id { get; set; }
     [Parameter] public EventCallback<View> OnGo { get; set; }
 
     private const string All = "all";
     private string filter = All;
-    private string? copied;
 
     private static readonly string[] States = [TaskState.NotStarted, TaskState.InProgress, TaskState.Done];
 
     private IEnumerable<(string, string)> Options(List<WorkTask> tasks) =>
         [(All, $"усі · {tasks.Count}"), .. States.Select(s => (s, $"{Texts.TaskState(s)} · {tasks.Count(x => P.Task(x.Id!) == s)}"))];
 
-
-    private async Task Copy(string id)
-    {
-        if (AgentContext.ForTask(P.Chain, id, P.State, Tests) is not { } text) return;
-        await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
-        copied = id;
-    }
 
     private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
     private Task OpenTask(string? id) => OnGo.InvokeAsync(View.Of("task:" + id));
