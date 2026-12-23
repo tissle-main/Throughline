@@ -59,7 +59,7 @@
                 @foreach (var key in refs)
                 {
                     var (type, rid) = View.Split(key);
-                    <li class="row @(type == "dec" ? "" : "click")" @onclick="() => OpenRef(key)">
+                    <li class="row click" @onclick="() => OpenRef(key)">
                         <div class="row-top">
                             <code class="tag">@rid</code>
                             <div class="row-main">
@@ -136,15 +136,8 @@ else
 
     private RenderFragment Ref(string key) => __builder =>
     {
-        var (type, id) = View.Split(key);
-        if (type == "dec")
-        {
-            <Badge Label="@id" Title="@Title(key)" />
-        }
-        else
-        {
-            <Badge Label="@id" Title="@Title(key)" OnClick="@(() => OnGo.InvokeAsync(View.Of(key)))" />
-        }
+        var (_, id) = View.Split(key);
+        <Badge Label="@id" Title="@Title(key)" OnClick="@(() => OnGo.InvokeAsync(View.Of(key)))" />
     };
 
     private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
@@ -152,5 +145,5 @@ else
     private Task OpenReq(string? id) => OnGo.InvokeAsync(View.Of("req:" + id));
     private Task OpenSrc(string? id) => OnGo.InvokeAsync(View.Of("src:" + id));
     private Task OpenGoal(string? id) => OnGo.InvokeAsync(View.Of("goal:" + id));
-    private Task OpenRef(string key) => View.Split(key).Type == "dec" ? Task.CompletedTask : OnGo.InvokeAsync(View.Of(key));
+    private Task OpenRef(string key) => OnGo.InvokeAsync(View.Of(key));
 }

@@ -1,0 +1,147 @@
+@* Decisions: questions the work waits on and the answers given, with why. Read only: an answer will come as a change proposal. *@
+
+@if (Id is { } id && P.Chain.Decisions.TryGetValue(id, out var dec))
+{
+    var state = StateOf(id);
+    var by = P.Chain.SupersededBy.GetValueOrDefault(id);
+    var stories = P.Chain.WaitingFor(id);
+    <article class="pg">
+        <button class="back" @onclick="() => OnGo.InvokeAsync(new View(View.DecisionsTab))">← Усі рішення</button>
+        <h2 class="pg-title">[@id] @dec.Question</h2>
+        <div class="bdgs">
+            <Badge Label="@Name(state)" Tone="@Tone(state)" Title="Стан рішення" />
+            @if (by is not null) { <Badge Label="@("замінено " + by)" Tone="warn" Title="Чинне — новіше рішення" OnClick="@(() => OpenDec(by))" /> }
+            @if (dec.Supersedes is { } old) { <Badge Label="@("замінює " + old)" Tone="info" OnClick="@(() => OpenDec(old))" /> }
+            <SourceBadges Chain="P.Chain" Refs="dec.Sources" OnGo="OnGo" />
+        </div>
+        @if (dec.Description is { } about) { <p class="pg-lead">@about</p> }
+
+        @if (state == Open)
+        {
+            <div class="note warn">
+                <b>Ще не ухвалено.</b>
+                <span class="mut">Поки його немає, історії, що на нього чекають, не віддати на перевірку.</span>
+            </div>
+        }
+
+        <section class="sec">
+            <div class="sec-h"><h3>Варіанти</h3></div>
+            @if (dec.Options is { Count: > 0 } options)
+            {
+                <ul class="rows">
+                    @foreach (var o in options)
+                    {
+                        var chosen = !dec.IsOpen && string.Equals(o.Trim(), dec.Choice?.Trim(), StringComparison.OrdinalIgnoreCase);
+                        <li class="row @(chosen ? "sel" : "")">
+                            <div class="row-top">
+                                <span class="row-t">@o</span>
+                                @if (chosen) { <span class="state ok">вибрано</span> }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="mut">Варіантів не названо.</p>
+            }
+        </section>
+
+        @if (!dec.IsOpen)
+        {
+            <section class="sec">
+                <div class="sec-h"><h3>Рішення</h3></div>
+                <dl class="fields">
+                    <dt>Вибір</dt><dd><b>@dec.Choice</b></dd>
+                    @if (dec.Rationale is { } why) { <dt>Чому</dt><dd>@why</dd> }
+                    @if (dec.Consequences is { } then) { <dt>Наслідки</dt><dd>@then</dd> }
+                </dl>
+            </section>
+        }
+
+        <section class="sec">
+            <div class="sec-h"><h3>Хто ухвалює</h3></div>
+            <dl class="fields">
+                <dt>Ухвалює</dt><dd>@(dec.Owner ?? "не названо")</dd>
+                @if (dec.EscalateTo is { } up) { <dt>Якщо не згодні</dt><dd>@up</dd> }
+            </dl>
+        </section>
+
+        <section class="sec">
+            <div class="sec-h"><h3>@(state == Open ? "Чекають на рішення" : "Історії, яких воно стосується")</h3></div>
+            @if (stories.Count > 0)
+            {
+                <ul class="rows">
+                    @foreach (var s in stories)
+                    {
+                        var st = P.Story(s);
+                        <li class="row click" @onclick="() => OpenStory(s)">
+                            <div class="row-top">
+                                <code class="tag">@s</code>
+                                <span class="row-t">@P.Chain.Stories[s].Title</span>
+                                <span class="state @Texts.StoryTone(st)">@Texts.StoryState(st)</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="mut">Жодна історія на нього не посилається.</p>
+            }
+        </section>
+    </article>
+}
+else
+{
+    var all = (P.Chain.Document.Decisions ?? []).Where(d => d.Id is not null).ToList();
+    var shown = all.Where(d => filter == All || StateOf(d.Id!) == filter).ToList();
+    <article class="pg">
+        <div class="pg-head">
+            <h2>Рішення</h2>
+            <Pills Label="Стан" Options="@States(all)" Value="@filter" ValueChanged="v => filter = v" />
+        </div>
+        <ul class="rows">
+            @foreach (var d in shown)
+            {
+                var state = StateOf(d.Id!);
+                var n = P.Chain.WaitingFor(d.Id!).Count;
+                <li class="row click" @onclick="() => OpenDec(d.Id)">
+                    <div class="row-top">
+                        <code class="tag">@d.Id</code>
+                        <div class="row-main">
+                            <span class="row-t">@d.Question</span>
+                            <div class="bdgs">
+                                <SourceBadges Chain="P.Chain" Refs="d.Sources" OnGo="OnGo" />
+                            </div>
+                        </div>
+                        @if (n > 0) { <span class="mut small">@n @Svg.Plural(n, "історія", "історії", "історій")</span> }
+                        <span class="state @Tone(state)">@Name(state)</span>
+                    </div>
+                </li>
+            }
+        </ul>
+        @if (shown.Count == 0) { <p class="mut">Таких рішень немає.</p> }
+    </article>
+}
+
+@code {
+    [Parameter, EditorRequired] public Progress P { get; set; } = null!;
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public EventCallback<View> OnGo { get; set; }
+
+    private const string All = "all", Open = "open", Made = "made", Replaced = "replaced";
+    private string filter = All;
+
+    private string StateOf(string id) =>
+        P.Chain.SupersededBy.ContainsKey(id) ? Replaced : P.Chain.Decisions[id].IsOpen ? Open : Made;
+
+    private static string Name(string state) => state switch { Open => "відкрите", Made => "ухвалене", _ => "замінене" };
+    private static string Tone(string state) => state switch { Open => "warn", Made => "ok", _ => "" };
+
+    private IEnumerable<(string, string)> States(List<Decision> all) =>
+        [(All, $"усі · {all.Count}"), .. new[] { Open, Made, Replaced }.Select(s => (s, $"{Name(s)} · {all.Count(d => StateOf(d.Id!) == s)}"))];
+
+    private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
+    private Task OpenDec(string? id) => OnGo.InvokeAsync(View.Of("dec:" + id));
+}

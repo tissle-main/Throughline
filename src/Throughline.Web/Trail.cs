@@ -2,14 +2,14 @@ namespace Throughline.Web;
 
 /// <summary>
 /// What the page shows: a tab (in the URL as ?tab=, the stories when absent) and the element whose page is open, by key:
-/// "story:US-08", "task:T-12", "req:REQ-016", "src:SRC-01" or "goal:G-1" (a goal opens on the project page).
+/// "story:US-08", "task:T-12", "req:REQ-016", "dec:DEC-01", "src:SRC-01" or "goal:G-1" (a goal opens on the project page).
 /// </summary>
 public sealed record View(string Tab = View.StoriesTab, string? Node = null)
 {
-    public const string SourcesTab = "sources", ProjectTab = "project", RequirementsTab = "reqs", StoriesTab = "stories", TasksTab = "tasks";
+    public const string SourcesTab = "sources", ProjectTab = "project", RequirementsTab = "reqs", DecisionsTab = "decisions", StoriesTab = "stories", TasksTab = "tasks";
 
     /// <summary>The tabs in the order of the chain: where intent comes from, down to the work.</summary>
-    public static readonly string[] Screens = [SourcesTab, ProjectTab, RequirementsTab, StoriesTab, TasksTab];
+    public static readonly string[] Screens = [SourcesTab, ProjectTab, RequirementsTab, DecisionsTab, StoriesTab, TasksTab];
 
     public static readonly View None = new();
 
@@ -18,6 +18,7 @@ public sealed record View(string Tab = View.StoriesTab, string? Node = null)
         SourcesTab => "Джерела",
         ProjectTab => "Проєкт",
         RequirementsTab => "Вимоги",
+        DecisionsTab => "Рішення",
         TasksTab => "Задачі",
         _ => "Історії",
     };
@@ -28,6 +29,7 @@ public sealed record View(string Tab = View.StoriesTab, string? Node = null)
         "src" => SourcesTab,
         "goal" or "role" => ProjectTab,
         "req" => RequirementsTab,
+        "dec" => DecisionsTab,
         "task" => TasksTab,
         _ => StoriesTab,
     }, key);

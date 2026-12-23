@@ -20,7 +20,7 @@
             {
                 var cur = P.Chain.Current(d);
                 var dec = P.Chain.Decisions.GetValueOrDefault(cur);
-                <Badge Label="@cur" Tone="@(dec?.IsOpen == true ? "warn" : "ok")" Title="@(dec is null ? "Рішення" : (dec.IsOpen ? "Відкрите рішення: " : "Ухвалене рішення: ") + dec.Question)" />
+                <Badge Label="@cur" Tone="@(dec?.IsOpen == true ? "warn" : "ok")" Title="@(dec is null ? "Рішення" : (dec.IsOpen ? "Відкрите рішення: " : "Ухвалене рішення: ") + dec.Question)" OnClick="@(() => OpenDec(cur))" />
             }
             @if (story.Owner is { } owner) { <span class="mut small">Власник: @owner</span> }
         </div>
@@ -41,7 +41,7 @@
         {
             var dec = P.Chain.Decisions[d];
             <div class="note warn">
-                <b>Відкрите рішення @d:</b> @dec.Question
+                <b>Відкрите рішення</b> <button class="lnk" @onclick="() => OpenDec(d)">[@d] @dec.Question</button>
                 <span class="mut">Варіанти: @string.Join(" · ", dec.Options ?? []). Вирішує @(dec.Owner ?? "власник"); доти історію не віддати на перевірку.</span>
             </div>
         }
@@ -181,4 +181,5 @@ else
     private Task OpenReq(string? id) => OnGo.InvokeAsync(View.Of("req:" + id));
     private Task OpenSrc(string? id) => OnGo.InvokeAsync(View.Of("src:" + id));
     private Task OpenGoal(string? id) => OnGo.InvokeAsync(View.Of("goal:" + id));
+    private Task OpenDec(string? id) => OnGo.InvokeAsync(View.Of("dec:" + id));
 }
