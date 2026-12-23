@@ -62,7 +62,7 @@ public class ImpactTests
     public void TaskChangesNeedNoOwner()
     {
         var after = Doc();
-        after.Tasks![0].Steps = ["Інший план"];
+        after.Tasks![0].Title = "Інша назва";
         var r = Impact.Compare(Doc(), after);
         Assert.Empty(r.Intent);
         Assert.Single(r.Work);

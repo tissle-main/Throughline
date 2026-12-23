@@ -1,4 +1,4 @@
-@* Tasks: how a story is done. A task belongs to one story; its page has its points of work and the criteria it closes. *@
+@* Tasks: how a story is done. A task belongs to one story; its page has the criteria it closes. *@
 
 @if (Id is { } id && P.Chain.Tasks.TryGetValue(id, out var task))
 {
@@ -20,38 +20,6 @@
                 <span class="mut">Власник пише «Reviewed: @id», якщо зроблене ще відповідає, інакше — нова задача.</span>
             </div>
         }
-
-        <section class="sec">
-            <div class="sec-h"><h3>Що робити</h3></div>
-            @if (task.Steps is { Count: > 0 } steps)
-            {
-                @* No place to keep marks of points yet: all are ticked once the task is done. *@
-                var finished = ts == TaskState.Done;
-                <ul class="steps">
-                    @foreach (var s in steps)
-                    {
-                        <li>
-                            <input type="checkbox" checked="@finished" disabled aria-label="@s.Text" />
-                            @if (s.Details is { } details)
-                            {
-                                <details class="step">
-                                    <summary>@s.Text</summary>
-                                    <p>@details</p>
-                                </details>
-                            }
-                            else
-                            {
-                                <span>@s.Text</span>
-                            }
-                        </li>
-                    }
-                </ul>
-            }
-            else
-            {
-                <p class="mut">Пунктів ще немає: виконавець розписує задачу сам.</p>
-            }
-        </section>
 
         <section class="sec">
             <div class="sec-h"><h3>Закриває</h3></div>

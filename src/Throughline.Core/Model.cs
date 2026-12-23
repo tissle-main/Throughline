@@ -177,54 +177,10 @@ public sealed class WorkTask
 
     /// <summary>Criteria the task makes true: "US-08/AC-2", all of one story.</summary>
     public List<string>? Covers { get; set; }
-    public List<TaskStep>? Steps { get; set; }
 
     /// <summary>The story of the task: the story of its first criterion.</summary>
     [JsonIgnore]
     public string? Story => Covers is { Count: > 0 } c && c[0].IndexOf('/') is var i and > 0 ? c[0][..i] : null;
-}
-
-/// <summary>A point of a task: what to do and, if needed, a description detailed enough to do it.</summary>
-[JsonConverter(typeof(TaskStepConverter))]
-public sealed record TaskStep
-{
-    public string? Text { get; set; }
-    public string? Details { get; set; }
-
-    public static implicit operator TaskStep(string text) => new() { Text = text };
-}
-
-/// <summary>A step is a string, or text with details.</summary>
-public sealed class TaskStepConverter : JsonConverter<TaskStep>
-{
-    public override TaskStep? Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
-    {
-        if (reader.TokenType == System.Text.Json.JsonTokenType.String) return new TaskStep { Text = reader.GetString() };
-        if (reader.TokenType != System.Text.Json.JsonTokenType.StartObject)
-            throw new System.Text.Json.JsonException("Пункт задачі — рядок або text з details.");
-        var step = new TaskStep();
-        while (reader.Read() && reader.TokenType != System.Text.Json.JsonTokenType.EndObject)
-        {
-            var name = reader.GetString();
-            reader.Read();
-            switch (name)
-            {
-                case "text": step.Text = reader.TokenType == System.Text.Json.JsonTokenType.Null ? null : reader.GetString(); break;
-                case "details": step.Details = reader.TokenType == System.Text.Json.JsonTokenType.Null ? null : reader.GetString(); break;
-                default: throw new System.Text.Json.JsonException($"Невідоме поле пункту задачі: {name}.");
-            }
-        }
-        return step;
-    }
-
-    public override void Write(System.Text.Json.Utf8JsonWriter writer, TaskStep value, System.Text.Json.JsonSerializerOptions options)
-    {
-        if (string.IsNullOrEmpty(value.Details)) { writer.WriteStringValue(value.Text); return; }
-        writer.WriteStartObject();
-        writer.WriteString("text", value.Text);
-        writer.WriteString("details", value.Details);
-        writer.WriteEndObject();
-    }
 }
 
 /// <summary>

@@ -36,11 +36,10 @@ public class YamlWriterTests
             Format = ThroughlineDocument.CurrentFormat,
             Vision = new Vision { Product = "P", Problem = text, Roles = [new Role { Id = "r", Name = "R" }] },
             Stories = [new Story { Id = "S", Title = "S", As = "r", Want = "w", Acceptance = [new AcceptanceCriterion { Id = "AC-1", Text = "t" }] }],
-            Tasks = [new WorkTask { Id = "T", Title = "T", Covers = ["S/AC-1"], Steps = [text.Length == 0 ? "x" : text] }],
+            Tasks = [new WorkTask { Id = "T", Title = "T", Covers = ["S/AC-1"] }],
         };
         var again = TestData.Load(DocumentYamlWriter.Write(doc));
         Assert.Equal(text, again.Document!.Vision!.Problem);
-        Assert.Equal(text.Length == 0 ? "x" : text, again.Document.Tasks![0].Steps![0]);
     }
 
     [Fact]
@@ -49,10 +48,9 @@ public class YamlWriterTests
         var yaml = DocumentYamlWriter.Write(TestData.RoomBooking().Document!);
         var task = yaml[yaml.IndexOf("  - id: T-10", StringComparison.Ordinal)..];
         Assert.True(task.IndexOf("title:", StringComparison.Ordinal) < task.IndexOf("covers:", StringComparison.Ordinal));
-        Assert.True(task.IndexOf("covers:", StringComparison.Ordinal) < task.IndexOf("steps:", StringComparison.Ordinal));
         var nfr = yaml[yaml.IndexOf("  - id: NFR-001", StringComparison.Ordinal)..];
         Assert.True(nfr.IndexOf("text:", StringComparison.Ordinal) < nfr.IndexOf("sources:", StringComparison.Ordinal));
-        Assert.Contains("      - text: Сценарій навантаження.\n        details: ", yaml);
+        Assert.DoesNotContain("steps:", yaml);
         Assert.Contains("      - { id: AC-1, text: Експортувати можна лише своє підтверджене бронювання. }", yaml);
     }
 }

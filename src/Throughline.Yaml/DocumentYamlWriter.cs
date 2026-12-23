@@ -15,7 +15,7 @@ namespace Throughline.Yaml;
 public static partial class DocumentYamlWriter
 {
     // Tasks and requirements: the order a person reads them in. Other objects keep the order of the model.
-    private static readonly string[] TaskOrder = ["id", "title", "covers", "steps"];
+    private static readonly string[] TaskOrder = ["id", "title", "covers"];
 
     private static readonly string[] RequirementOrder =
         ["id", "kind", "title", "text", "target", "priority", "sources"];

@@ -498,35 +498,6 @@
             "uniqueItems": true,
             "description": "Критерії приймання однієї історії: US-08/AC-2.",
             "minItems": 1
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "oneOf": [
-                {
-                  "type": "string",
-                  "minLength": 1
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "text"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "details": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "Опис, достатній, щоб виконати пункт."
-                    }
-                  }
-                }
-              ]
-            }
           }
         },
         "description": "Задача: як це зробити; одна задача — одна гілка — один PR у гілку своєї історії."

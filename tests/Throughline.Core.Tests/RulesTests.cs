@@ -176,24 +176,6 @@ public class RulesTests
     }
 
     [Fact]
-    public void TaskStepIsTextOrTextWithDetails()
-    {
-        var r = Load(Vision, Story, """
-            tasks:
-              - id: T-1
-                title: Задача
-                covers: [US-1/AC-1]
-                steps:
-                  - Простий пункт
-                  - { text: Пункт з описом, details: Як саме }
-            """);
-        Assert.Empty(r.Diagnostics.Items);
-        Assert.Equal(["Простий пункт", "Пункт з описом"], r.Document!.Tasks![0].Steps!.Select(x => x.Text));
-        Assert.Equal("Як саме", r.Document.Tasks[0].Steps![1].Details);
-        Assert.Contains("required", Errors(Load(Vision, Story, Task.Replace("covers: [US-1/AC-1]", "covers: [US-1/AC-1], steps: [{ details: Без тексту }]"))));
-    }
-
-    [Fact]
     public void RequirementNeedsASourceAndACheck()
     {
         var r = Load(Vision, Story, Task, """

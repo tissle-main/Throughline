@@ -24,7 +24,6 @@ public static class AgentContext
         }
         var sb = new StringBuilder();
         var texts = new List<string?> { task.Title };
-        texts.AddRange((task.Steps ?? []).SelectMany(x => new[] { x.Text, x.Details }));
 
         sb.AppendLine($"# Задача {task.Id}: {task.Title}");
         if (doc.Vision?.Product is { } product) sb.AppendLine($"Продукт: {product}.");
@@ -95,17 +94,6 @@ public static class AgentContext
         sb.AppendLine("## Готово, коли");
         if (covers.Count > 0) sb.AppendLine($"- Виконано критерії: {string.Join(", ", covers)}.");
         sb.AppendLine();
-
-        if (task.Steps is { Count: > 0 } steps)
-        {
-            sb.AppendLine("## Пункти виконання");
-            foreach (var (s, i) in steps.Select((s, i) => (s, i)))
-            {
-                sb.AppendLine($"{i + 1}. {s.Text}");
-                if (s.Details is { } details) sb.AppendLine($"   {details}");
-            }
-            sb.AppendLine();
-        }
 
         var home = chain.StoryOf(task);
         if (home?.After is { Count: > 0 } after)

@@ -105,8 +105,6 @@ public static partial class Validator
             var of = (t.Covers ?? []).Where(c => c.Contains('/')).Select(c => c[..c.IndexOf('/')]).Distinct().ToList();
             if (of.Count > 1)
                 d.Error("task-story", $"Задача {t.Id} закриває критерії кількох історій ({string.Join(", ", of)}): задача належить одній історії; спільна робота — окрема історія.", path + ".covers");
-            foreach (var (step, j) in (t.Steps ?? []).Select((x, j) => (x, j)))
-                if (string.IsNullOrWhiteSpace(step?.Text)) d.Error("required", "Потрібен текст пункту (text).", $"{path}.steps[{j}]");
         }
 
         foreach (var (x, i) in (doc.Decisions ?? []).Select((x, i) => (x, i)))
@@ -317,14 +315,7 @@ public static partial class Validator
                     yield return ($"stories[{i}].acceptance[{j}].text", a.Text);
             }
             foreach (var (t, i) in (doc.Tasks ?? []).Select((t, i) => (t, i)))
-            {
                 yield return ($"tasks[{i}].title", t.Title);
-                foreach (var (step, j) in (t.Steps ?? []).Select((x, j) => (x, j)))
-                {
-                    yield return ($"tasks[{i}].steps[{j}]", step?.Text);
-                    yield return ($"tasks[{i}].steps[{j}]", step?.Details);
-                }
-            }
         }
 
         foreach (var (path, text) in Texts())
