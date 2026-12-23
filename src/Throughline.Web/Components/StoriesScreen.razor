@@ -15,7 +15,6 @@
             {
                 <Badge Label="@g" Tone="info" Title="@(P.Chain.Goals.TryGetValue(g, out var goal) ? "Ціль: " + goal.Text : "Ціль")" OnClick="@(() => OpenGoal(g))" />
             }
-            @if (story.Owner is { } owner) { <span class="mut small">Власник: @owner</span> }
         </div>
         <p class="pg-lead">Як <b>@role</b>, я хочу @story.Want@(story.SoThat is { } why ? $", щоб {why}" : "").</p>
 

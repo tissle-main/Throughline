@@ -12,7 +12,6 @@
             @if (story is not null)
             {
                 <Badge Label="@(story.Id!)" Tone="info" Title="@("Історія: " + story.Title)" OnClick="@(() => OpenStory(story.Id))" />
-                <span class="mut small">@story.Title · @Texts.StoryState(P.Story(story.Id!))</span>
             }
         </div>
         @if (P.State.Suspect.Where(x => x.Task == id).ToList() is { Count: > 0 } doubts)
