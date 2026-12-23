@@ -23,13 +23,16 @@
         }
 
         <section class="sec">
-            <div class="sec-h"><h3>Що робити</h3><span class="mut small">@((task.Steps ?? []).Count) @Svg.Plural((task.Steps ?? []).Count, "пункт", "пункти", "пунктів")</span></div>
+            <div class="sec-h"><h3>Що робити</h3></div>
             @if (task.Steps is { Count: > 0 } steps)
             {
-                <ol class="steps">
+                @* No place to keep marks of points yet: all are ticked once the task is done. *@
+                var finished = ts == TaskState.Done;
+                <ul class="steps">
                     @foreach (var s in steps)
                     {
                         <li>
+                            <input type="checkbox" checked="@finished" disabled aria-label="@s.Text" />
                             @if (s.Details is { } details)
                             {
                                 <details class="step">
@@ -43,7 +46,7 @@
                             }
                         </li>
                     }
-                </ol>
+                </ul>
             }
             else
             {
