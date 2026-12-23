@@ -148,7 +148,6 @@ public sealed class Story
     /// <summary>Stories that must be accepted before this one can start.</summary>
     public List<string>? After { get; set; }
     public List<AcceptanceCriterion>? Acceptance { get; set; }
-    public List<string>? Decisions { get; set; }
 }
 
 /// <summary>When the story is done. Its id is local to the story; from elsewhere it is "US-08/AC-2".</summary>
@@ -162,6 +161,9 @@ public sealed class AcceptanceCriterion
 
     /// <summary>Examples "given → result" that take the ambiguity out of the text.</summary>
     public List<string>? Examples { get; set; }
+
+    /// <summary>Decisions the criterion depends on: their answer changes what it says or how it is made true.</summary>
+    public List<string>? Decisions { get; set; }
 }
 
 /// <summary>

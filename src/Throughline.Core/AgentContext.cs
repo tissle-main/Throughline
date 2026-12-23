@@ -117,7 +117,7 @@ public static class AgentContext
             sb.AppendLine();
         }
 
-        var decisions = (home?.Decisions ?? []).Distinct().ToList();
+        var decisions = chain.DecisionsOf(task);
         if (decisions.Count > 0)
         {
             sb.AppendLine("## Рішення");
@@ -132,7 +132,7 @@ public static class AgentContext
                     Ask(dec.EscalateTo, $"{current}, якщо власники не згодні");
                 }
                 sb.AppendLine(dec.IsOpen
-                    ? $"- **{current}**{replaced} ВІДКРИТЕ: {dec.Question} Варіанти: {string.Join(" · ", dec.Options ?? [])}. Історію не віддати на перевірку, доки не вирішить {(dec.Owner is { } o ? o : "власник")}."
+                    ? $"- **{current}**{replaced} ВІДКРИТЕ: {dec.Question} Варіанти: {string.Join(" · ", dec.Options ?? [])}. Критерій задачі може змінитися, а історію не віддати на перевірку, доки не вирішить {(dec.Owner is { } o ? o : "власник")}."
                     : $"- **{current}**{replaced} {dec.Question} → **{dec.Choice}**.{(dec.Rationale is { } why ? $" Чому: {Sentence(why)}" : "")}{(dec.Consequences is { } then ? $" Наслідки: {Sentence(then)}" : "")}");
             }
             sb.AppendLine();

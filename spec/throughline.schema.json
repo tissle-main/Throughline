@@ -443,18 +443,19 @@
                     "minLength": 1
                   },
                   "description": "Приклади «дані → результат»."
+                },
+                "decisions": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "uniqueItems": true,
+                  "description": "Рішення, від яких залежить критерій: відповідь може змінити його текст або те, як його виконати."
                 }
               }
             },
             "uniqueItems": true,
             "minItems": 1
-          },
-          "decisions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/id"
-            },
-            "uniqueItems": true
           },
           "after": {
             "type": "array",

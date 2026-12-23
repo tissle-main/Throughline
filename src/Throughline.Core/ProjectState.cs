@@ -160,7 +160,7 @@ public sealed partial class ProjectState
             var own = chain.TasksOf(s).Select(t => tasks[t.Id!].State).ToList();
             var state =
                 acceptedSet.Contains(s.Id) ? StoryState.Accepted
-                : keys.Count > 0 && n == keys.Count && chain.OpenDecisions(s.Decisions).Count == 0 ? StoryState.Check
+                : keys.Count > 0 && n == keys.Count && chain.OpenDecisions(chain.DecisionsOf(s)).Count == 0 ? StoryState.Check
                 : own.Any(x => x != TaskState.NotStarted) ? StoryState.InProgress
                 : chain.Schedule?.CanStart(s.Id, acceptedSet) != false ? StoryState.Ready
                 : StoryState.Waiting;
@@ -219,12 +219,11 @@ public sealed partial class ProjectState
             if (!old.SupersededBy.ContainsKey(oldId)) Waiting(old, oldId, $"dec:{oldId}", Mark);
     }
 
-    /// <summary>Tasks of the stories that wait for the decision.</summary>
+    /// <summary>Tasks that cover the criteria depending on the decision.</summary>
     private static void Waiting(Chain chain, string decision, string key, Action<string, string> mark)
     {
-        foreach (var w in chain.WaitingFor(decision))
-            if (chain.Stories.TryGetValue(w, out var story))
-                foreach (var t in chain.TasksOf(story)) mark(t.Id!, key);
+        foreach (var c in chain.CriteriaOf(decision))
+            foreach (var t in chain.TasksCovering(c)) mark(t.Id!, key);
     }
 
     private static bool TaskCovers(Chain chain, string task, string criterion) =>

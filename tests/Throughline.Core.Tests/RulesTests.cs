@@ -131,7 +131,7 @@ public class RulesTests
         Assert.Contains("unknown-requirement", Errors(Load(Vision, Story.Replace("text: Готово }", "text: Готово, checks: [REQ-9] }"), Task)));
         Assert.Contains("unknown-acceptance", Errors(Load(Vision, Story, Task.Replace("US-1/AC-1", "US-1/AC-9"))));
         Assert.Contains("unknown-acceptance", Errors(Load(Vision, Story, Task.Replace("US-1/AC-1", "AC-1"))));
-        Assert.Contains("unknown-decision", Errors(Load(Vision, Story.Replace("goals: [G-1]", "goals: [G-1]\n    decisions: [DEC-9]"), Task)));
+        Assert.Contains("unknown-decision", Errors(Load(Vision, Story.Replace("text: Готово }", "text: Готово, decisions: [DEC-9] }"), Task)));
         Assert.Contains("unknown-source", Errors(Load(Vision.Replace("sources: [SRC-1] }", "sources: [SRC-9] }"), Story, Task)));
         Assert.Contains("unknown-source", Errors(Load(Vision, Story, Task, "requirements: [{ id: REQ-1, kind: functional, title: F, text: F, sources: [SRC-1.02] }]")));
     }
@@ -310,13 +310,18 @@ public class RulesTests
     }
 
     [Fact]
-    public void OpenDecisionKeepsTheStorysTasksFromBeingReady()
+    public void OpenDecisionKeepsOnlyTheTasksOfItsCriteriaFromBeingReady()
     {
-        var r = Load(Vision, Story.Replace("goals: [G-1]", "goals: [G-1]\n    decisions: [DEC-1]"), "decisions: [{ id: DEC-1, question: Як саме }]", Task);
-        Assert.Empty(r.Chain!.Schedule!.Ready(new HashSet<string>(), new HashSet<string>()));
+        var story = Story.Replace("acceptance: [{ id: AC-1, text: Готово }]", "acceptance: [{ id: AC-1, text: Готово, decisions: [DEC-1] }, { id: AC-2, text: Ще готово }]");
+        var tasks = Task + "\n  - { id: T-2, title: Друга задача, covers: [US-1/AC-2] }";
+        var r = Load(Vision, story, "decisions: [{ id: DEC-1, question: Як саме }]", tasks);
+        Assert.True(r.Success);
+        Assert.Equal(["T-2"], r.Chain!.Schedule!.Ready(new HashSet<string>(), new HashSet<string>()).Select(t => t.Id));
+        Assert.Equal(["DEC-1"], r.Chain.DecisionsOf(r.Chain.Stories["US-1"]));
+        Assert.Equal(["US-1/AC-1"], r.Chain.CriteriaOf("DEC-1"));
     }
 
-    private static readonly string StoryWaitingForDec1 = Story.Replace("goals: [G-1]", "goals: [G-1]\n    decisions: [DEC-1]");
+    private static readonly string StoryWaitingForDec1 = Story.Replace("text: Готово }", "text: Готово, decisions: [DEC-1] }");
 
     [Fact]
     public void DecisionWithoutRationale()

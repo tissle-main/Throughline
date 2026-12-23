@@ -63,12 +63,18 @@
                             <code class="tag">@key</code>
                             <div class="row-main">
                                 <span class="row-t">@(c.Criterion?.Text ?? "Такого критерію немає.")</span>
-                                @if (c.Criterion?.Checks is { Count: > 0 } checks)
+                                @if (c.Criterion is { } crit && (crit.Checks is { Count: > 0 } || crit.Decisions is { Count: > 0 }))
                                 {
                                     <div class="bdgs">
-                                        @foreach (var q in checks)
+                                        @foreach (var q in crit.Checks ?? [])
                                         {
                                             <Badge Label="@q" Title="@(P.Chain.Requirements.GetValueOrDefault(q)?.Title)" OnClick="@(() => OpenReq(q))" />
+                                        }
+                                        @foreach (var d in crit.Decisions ?? [])
+                                        {
+                                            var cur = P.Chain.Current(d);
+                                            var dec = P.Chain.Decisions.GetValueOrDefault(cur);
+                                            <Badge Label="@cur" Tone="@(dec?.IsOpen == true ? "warn" : "ok")" Title="@(dec is null ? "Рішення" : (dec.IsOpen ? "Залежить від відкритого рішення: " : "Ухвалене рішення: ") + dec.Question)" OnClick="@(() => OpenDec(cur))" />
                                         }
                                     </div>
                                 }
@@ -137,6 +143,7 @@ else
     private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
     private Task OpenTask(string? id) => OnGo.InvokeAsync(View.Of("task:" + id));
     private Task OpenReq(string? id) => OnGo.InvokeAsync(View.Of("req:" + id));
+    private Task OpenDec(string? id) => OnGo.InvokeAsync(View.Of("dec:" + id));
     private Task OpenSrc(string? id) => OnGo.InvokeAsync(View.Of("src:" + id));
     private Task OpenGoal(string? id) => OnGo.InvokeAsync(View.Of("goal:" + id));
 }

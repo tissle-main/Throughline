@@ -83,10 +83,10 @@ public sealed class Schedule
     public bool CanStart(string story, IReadOnlySet<string> accepted) => waitingFor[story].All(accepted.Contains);
 
     /// <summary>
-    /// Tasks that can start now: not done, their story can start and is not accepted, and the story waits for no
-    /// open decision.
+    /// Tasks that can start now: not done, their story can start and is not accepted, and no criterion the task covers
+    /// depends on an open decision (the other tasks of the story go ahead).
     /// </summary>
     public IReadOnlyList<WorkTask> Ready(IReadOnlySet<string> done, IReadOnlySet<string> accepted) =>
         [.. (chain.Document.Tasks ?? []).Where(t => t.Id is not null && !done.Contains(t.Id) && chain.StoryOf(t) is { } s
-            && !accepted.Contains(s.Id!) && CanStart(s.Id!, accepted) && chain.OpenDecisions(s.Decisions).Count == 0)];
+            && !accepted.Contains(s.Id!) && CanStart(s.Id!, accepted) && chain.OpenDecisions(chain.DecisionsOf(t)).Count == 0)];
 }

@@ -9,4 +9,4 @@ acceptance:
   - id: AC-1
     text: Оператор бачить усю історію дій.
     checks: [REQ-025]
-decisions: [DEC-05]
+    decisions: [DEC-05]

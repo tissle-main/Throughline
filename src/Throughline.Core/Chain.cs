@@ -156,7 +156,19 @@ public sealed class Chain
         return decision;
     }
 
-    /// <summary>Stories that refer to the decision.</summary>
+    /// <summary>Decisions the criteria of the story depend on, in the order met.</summary>
+    public IReadOnlyList<string> DecisionsOf(Story story) =>
+        [.. (story.Acceptance ?? []).SelectMany(a => a.Decisions ?? []).Distinct()];
+
+    /// <summary>Decisions the criteria the task covers depend on, in the order met.</summary>
+    public IReadOnlyList<string> DecisionsOf(WorkTask task) =>
+        [.. (task.Covers ?? []).SelectMany(k => Criteria.TryGetValue(k, out var c) ? c.Criterion.Decisions ?? [] : []).Distinct()];
+
+    /// <summary>Criteria that depend on the decision, by their full key.</summary>
+    public IReadOnlyList<string> CriteriaOf(string decision) =>
+        [.. Criteria.Where(c => c.Value.Criterion.Decisions?.Contains(decision) == true).Select(c => c.Key)];
+
+    /// <summary>Stories whose criteria depend on the decision.</summary>
     public IReadOnlyList<string> WaitingFor(string decision) =>
-        [.. (Document.Stories ?? []).Where(s => s.Decisions?.Contains(decision) == true).Select(s => s.Id!)];
+        [.. (Document.Stories ?? []).Where(s => DecisionsOf(s).Contains(decision)).Select(s => s.Id!)];
 }

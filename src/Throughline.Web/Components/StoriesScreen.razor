@@ -6,7 +6,7 @@
     var (closed, all) = P.Criteria(id);
     var role = story.As is not null && P.Chain.Roles.TryGetValue(story.As, out var r) ? r.Name : story.As;
     var waiting = P.WaitingFor(id);
-    var open = P.Chain.OpenDecisions(story.Decisions);
+    var open = P.Chain.OpenDecisions(P.Chain.DecisionsOf(story));
     <article class="pg">
         <button class="back" @onclick="() => OnGo.InvokeAsync(new View(View.StoriesTab))">← Усі історії</button>
         <h2 class="pg-title">[@id] @story.Title</h2>
@@ -16,7 +16,7 @@
             {
                 <Badge Label="@g" Tone="info" Title="@(P.Chain.Goals.TryGetValue(g, out var goal) ? "Ціль: " + goal.Text : "Ціль")" OnClick="@(() => OpenGoal(g))" />
             }
-            @foreach (var d in story.Decisions ?? [])
+            @foreach (var d in P.Chain.DecisionsOf(story))
             {
                 var cur = P.Chain.Current(d);
                 var dec = P.Chain.Decisions.GetValueOrDefault(cur);
@@ -48,7 +48,7 @@
         @if (open.Count > 0)
         {
             <section class="sec">
-                <div class="sec-h"><h3>Відкриті рішення</h3><span class="mut small">доки їх не ухвалено, історію не віддати на перевірку</span></div>
+                <div class="sec-h"><h3>Відкриті рішення</h3><span class="mut small">від них залежать критерії; доки їх не ухвалено, історію не віддати на перевірку</span></div>
                 <ul class="rows warn">
                     @foreach (var d in open)
                     {
@@ -78,12 +78,18 @@
                             <code class="tag">@a.Id</code>
                             <div class="row-main">
                                 <span class="row-t">@a.Text</span>
-                                @if (a.Checks is { Count: > 0 })
+                                @if (a.Checks is { Count: > 0 } || a.Decisions is { Count: > 0 })
                                 {
                                     <div class="bdgs">
-                                        @foreach (var q in a.Checks)
+                                        @foreach (var q in a.Checks ?? [])
                                         {
                                             <Badge Label="@q" Title="@(P.Chain.Requirements.TryGetValue(q, out var req) ? "Вимога: " + req.Title : "Вимога")" OnClick="@(() => OpenReq(q))" />
+                                        }
+                                        @foreach (var d in a.Decisions ?? [])
+                                        {
+                                            var cur = P.Chain.Current(d);
+                                            var dec = P.Chain.Decisions.GetValueOrDefault(cur);
+                                            <Badge Label="@cur" Tone="@(dec?.IsOpen == true ? "warn" : "ok")" Title="@(dec is null ? "Рішення" : (dec.IsOpen ? "Залежить від відкритого рішення: " : "Ухвалене рішення: ") + dec.Question)" OnClick="@(() => OpenDec(cur))" />
                                         }
                                     </div>
                                 }
@@ -164,7 +170,7 @@ else
                             <span class="row-t">@s.Title</span>
                             <div class="bdgs">
                                 @foreach (var g in s.Goals ?? []) { <Badge Label="@g" Tone="info" Title="@(P.Chain.Goals.GetValueOrDefault(g)?.Text)" /> }
-                                @if (P.Chain.OpenDecisions(s.Decisions).Count > 0) { <Badge Label="рішення" Tone="warn" Title="Чекає відкритого рішення" /> }
+                                @if (P.Chain.OpenDecisions(P.Chain.DecisionsOf(s)).Count > 0) { <Badge Label="рішення" Tone="warn" Title="Чекає відкритого рішення" /> }
                             </div>
                         </div>
                         <span class="mut small">@closed/@all</span>

@@ -80,9 +80,12 @@ public class ProjectStateTests
         var after = Doc();
         after.Decisions!.Add(new Decision { Id = "DEC-20", Question = "Дублі?", Supersedes = "DEC-02" });
         var chain = new Chain(Doc());
-        var waiting = chain.TasksOf(chain.Stories[chain.WaitingFor("DEC-02")[0]])[0].Id!;
-        var s = ProjectState.Compute(after, [Change("a", Doc()), Merge("b", $"{waiting}-x", waiting), Change("c", after)], []);
+        var waiting = chain.TasksCovering(chain.CriteriaOf("DEC-02")[0])[0].Id!;
+        Assert.Equal("T-15", waiting);
+        var s = ProjectState.Compute(after, [Change("a", Doc()), Merge("b", $"{waiting}-x", waiting), Merge("d", "T-13-x", "T-13"), Change("c", after)], []);
         Assert.Contains(new SuspectLink(waiting, "dec:DEC-02", "c"), s.Suspect);
+        // Another task of the same story covers no criterion of the decision: the replacement does not touch it.
+        Assert.DoesNotContain(s.Suspect, x => x.Task == "T-13");
     }
 
     [Fact]

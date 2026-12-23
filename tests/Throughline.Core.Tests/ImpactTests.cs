@@ -86,7 +86,7 @@ public class ImpactTests
     }
 
     [Fact]
-    public void ChangedDecisionTouchesTheWorkThatWaitsForIt()
+    public void ChangedDecisionTouchesOnlyTheWorkOfItsCriteria()
     {
         var before = Doc();
         var after = Doc();
@@ -96,7 +96,15 @@ public class ImpactTests
 
         var r = Impact.Compare(before, after);
         Assert.Equal(["dec:DEC-02"], r.Intent.Select(c => c.Key));
-        foreach (var w in new Chain(before).WaitingFor("DEC-02")) Assert.Contains(w, r.Tasks.Concat(r.Stories));
+        // Only the criterion that depends on the decision and the task that makes it true, not the whole story.
+        Assert.Equal(["US-22"], r.Stories);
+        Assert.Equal(["T-15"], r.Tasks);
         Assert.Contains(dec.Owner!, r.Approvers);
+        Assert.Equal(["DEC-02"], r.AnsweredAlone);
+        Assert.Contains("Рішення DEC-02 ухвалено, а жоден критерій", Impact.ToMarkdown(r));
+
+        // The answer comes with the criterion it decides: no warning.
+        after.Stories!.Single(x => x.Id == "US-22").Acceptance!.Single(a => a.Id == "AC-3").Text = "Кожен лист надсилається рівно один раз, навіть на кількох екземплярах сервера.";
+        Assert.Empty(Impact.Compare(before, after).AnsweredAlone);
     }
 }

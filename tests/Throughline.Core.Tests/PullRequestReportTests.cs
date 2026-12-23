@@ -74,7 +74,7 @@ public class PullRequestReportTests
     public void TaskWithOpenDecisionCannotBeFinished()
     {
         var r = Analyze(new PullRequest("T-32", []), [], []);
-        Assert.Contains(r.Warnings, w => w.Contains("історію US-04 не можна віддати на перевірку") && w.Contains("DEC-01"));
+        Assert.Contains(r.Warnings, w => w.Contains("залежать від відкритого рішення DEC-01") && w.Contains("історію US-04 не віддати на перевірку"));
     }
 
     [Fact]

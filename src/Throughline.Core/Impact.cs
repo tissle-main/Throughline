@@ -37,6 +37,12 @@ public sealed class ImpactReport
     /// <summary>The vision, a goal, a quality requirement or a promise to someone outside changed.</summary>
     public required bool Strict { get; init; }
 
+    /// <summary>
+    /// Decisions answered by the change while none of the criteria that depend on them changed with it: the answer
+    /// may only shape how the work is done, or the criteria still say what was open.
+    /// </summary>
+    public IReadOnlyList<string> AnsweredAlone { get; init; } = [];
+
     public bool IsEmpty => Intent.Count == 0 && Work.Count == 0 && Context.Count == 0;
 }
 
@@ -93,8 +99,7 @@ public static class Impact
                             if (kind == "goal") foreach (var s in chain.StoriesOfGoal(rid)) AddStory(chain, s, stories, tasks);
                             else if (kind == "req") AddRequirement(chain, rid, stories, tasks);
                             else if (kind == "dec")
-                                foreach (var w in chain.WaitingFor(rid))
-                                    if (chain.Stories.TryGetValue(w, out var ws)) AddStory(chain, ws, stories, tasks);
+                                foreach (var k in chain.CriteriaOf(rid)) AddCriterion(chain, k, stories, tasks);
                         }
                         break;
                     case "role":
@@ -117,8 +122,8 @@ public static class Impact
                         break;
                     case "dec":
                         if (chain.Decisions.TryGetValue(id, out var dec)) decisionOwners.Add(dec.Owner);
-                        foreach (var w in chain.WaitingFor(id))
-                            if (chain.Stories.TryGetValue(w, out var s)) AddStory(chain, s, stories, tasks);
+                        // Only the criteria that depend on the decision, and the tasks that make them true.
+                        foreach (var k in chain.CriteriaOf(id)) AddCriterion(chain, k, stories, tasks);
                         break;
                 }
             }
@@ -132,6 +137,11 @@ public static class Impact
         if (strict) approvers.Add(after.Vision?.Owner ?? before.Vision?.Owner ?? "Власник бачення");
 
         var posts = approvers.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!).Distinct().ToList();
+        var changedCriteria = intent.Where(c => c.Key.StartsWith("ac:", StringComparison.Ordinal)).Select(c => c.Key[3..]).ToHashSet(StringComparer.Ordinal);
+        var answeredAlone = now.Decisions.Values
+            .Where(d => d.Id is not null && !d.IsOpen && old.Decisions.TryGetValue(d.Id, out var o) && o.IsOpen)
+            .Where(d => now.CriteriaOf(d.Id!) is { Count: > 0 } keys && !keys.Any(changedCriteria.Contains))
+            .Select(d => d.Id!).ToList();
         return new ImpactReport
         {
             Intent = intent,
@@ -141,6 +151,7 @@ public static class Impact
             Tasks = [.. tasks],
             Approvers = posts,
             Strict = strict,
+            AnsweredAlone = answeredAlone,
         };
     }
 
@@ -168,6 +179,8 @@ public static class Impact
             sb.AppendLine();
             sb.AppendLine($"**Погоджують:** {List([.. r.Approvers])}.");
             if (r.Strict) sb.AppendLine("Зміна зачіпає бачення, ціль, вимогу якості чи обіцянку назовні — потрібне й погодження власника бачення.");
+            foreach (var d in r.AnsweredAlone)
+                sb.AppendLine($"Рішення {d} ухвалено, а жоден критерій, що від нього залежить, не змінено: перевірте, чи критерії досі кажуть те, що вирішено.");
             sb.AppendLine();
             sb.AppendLine("Зміна, що зачіпає лише ще не почату роботу, вноситься одразу; редакційну правку (`Editorial:`) погоджує лише власник зміненого елемента.");
         }
@@ -182,7 +195,7 @@ public static class Impact
         if (r.Context.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("**Змінено контекст** (словник, Definition of Done, правила проєкту, команда)");
+            sb.AppendLine("**Змінено контекст** (словник, Definition of Done, правила проєкту)");
             sb.AppendLine();
             foreach (var c in r.Context) sb.AppendLine(Line(c));
         }

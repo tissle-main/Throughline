@@ -53,8 +53,8 @@ public sealed class PullRequestReport
                 var waiting = (chain.StoryOf(task)?.After ?? []).Where(a => before.Stories.GetValueOrDefault(a)?.Accepted != true).ToList();
                 if (waiting.Count > 0) warnings.Add($"{id}: історія {task.Story} чекає на {string.Join(", ", waiting)}, а їх ще не прийнято.");
             }
-            var open = chain.OpenDecisions(chain.StoryOf(task)?.Decisions);
-            if (open.Count > 0) warnings.Add($"{id}: історію {task.Story} не можна віддати на перевірку — відкрите рішення {string.Join(", ", open)}.");
+            var open = chain.OpenDecisions(chain.DecisionsOf(task));
+            if (open.Count > 0) warnings.Add($"{id}: критерії задачі залежать від відкритого рішення {string.Join(", ", open)} — відповідь може їх змінити, а історію {task.Story} не віддати на перевірку.");
             if (tests is not null)
             {
                 var untested = (task.Covers ?? []).Where(c => tests.Untested.Contains(c)).ToList();

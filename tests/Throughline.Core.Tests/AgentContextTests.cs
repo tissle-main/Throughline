@@ -56,5 +56,8 @@ public class AgentContextTests
         Assert.Contains("- Власник продукту — що означає US-22 і її критерії; відкрите рішення DEC-02.", text);
         Assert.Contains("- Замовник — DEC-02, якщо власники не згодні.", text);
         Assert.Contains("доки не вирішить Власник продукту", text);
+
+        // A task of the same story whose criteria do not depend on the decision is not held by it.
+        Assert.DoesNotContain("DEC-02", AgentContext.ForTask(Chain(), "T-13")!);
     }
 }

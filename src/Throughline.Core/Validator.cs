@@ -71,7 +71,6 @@ public static partial class Validator
             else if (!roles.Contains(s.As)) d.Error("unknown-role", $"Роль {s.As} не оголошена у vision.roles.", path + ".as");
             Refs(s.Goals, goals, path + ".goals", "unknown-goal", "Ціль {0} не оголошена у vision.goals.", d);
             if (s.Goals is not { Count: > 0 }) d.Warning("no-goal", $"Історія {s.Id} не посилається на жодну ціль: незрозуміло, навіщо вона.", path + ".goals");
-            Refs(s.Decisions, decisions, path + ".decisions", "unknown-decision", "Рішення {0} немає в decisions.", d);
             CheckDistinct(s.After, path + ".after", d);
 
             if (s.Acceptance is not { Count: > 0 }) d.Error("required", $"Історія {s.Id} потребує хоча б одного критерію приймання.", path + ".acceptance");
@@ -81,6 +80,7 @@ public static partial class Validator
                 var apath = $"{path}.acceptance[{j}]";
                 if (string.IsNullOrWhiteSpace(a.Text)) d.Error("required", "Потрібен текст критерію (text).", apath + ".text");
                 Refs(a.Checks, requirements, apath + ".checks", "unknown-requirement", "Вимоги {0} немає в requirements.", d);
+                Refs(a.Decisions, decisions, apath + ".decisions", "unknown-decision", "Рішення {0} немає в decisions.", d);
                 if (!CheckId(a.Id, apath, d)) continue;
                 if (!local.Add(a.Id!)) d.Error("duplicate-id", $"Критерій {a.Id} в історії {s.Id} уже є.", apath);
                 else if (s.Id is not null) criteria.Add(Chain.Key(s.Id, a.Id));
@@ -266,7 +266,7 @@ public static partial class Validator
         {
             var replaced = chain.SupersededBy.ContainsKey(x.Id!);
             if (!replaced && x.Supersedes is null && chain.WaitingFor(x.Id!).Count == 0)
-                d.Warning("unused-decision", $"На рішення {x.Id} ніхто не посилається.", $"decisions[{i}]");
+                d.Warning("unused-decision", $"На рішення {x.Id} не посилається жоден критерій.", $"decisions[{i}]");
             if (!x.IsOpen && string.IsNullOrWhiteSpace(x.Rationale))
                 d.Warning("no-rationale", $"Рішення {x.Id} ухвалено без пояснення (rationale): згодом ніхто не згадає, чому саме так.", $"decisions[{i}].rationale");
             if (!x.IsOpen && x.Sources is not { Count: > 0 })
@@ -290,7 +290,9 @@ public static partial class Validator
                 if (chain.SupersededBy.ContainsKey(x))
                     d.Warning("superseded-decision", $"{who} посилається на рішення {x}, яке замінено; чинне — {chain.Current(x)}.", path);
         }
-        foreach (var (s, i) in (doc.Stories ?? []).Select((s, i) => (s, i))) Replaced(s.Decisions, $"stories[{i}].decisions", $"Історія {s.Id}");
+        foreach (var (s, i) in (doc.Stories ?? []).Select((s, i) => (s, i)))
+            foreach (var (a, j) in (s.Acceptance ?? []).Select((a, j) => (a, j)))
+                Replaced(a.Decisions, $"stories[{i}].acceptance[{j}].decisions", $"Критерій {s.Id}/{a.Id}");
     }
 
     /// <summary>Words the glossary says not to use as synonyms.</summary>

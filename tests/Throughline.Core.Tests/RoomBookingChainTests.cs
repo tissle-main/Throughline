@@ -87,7 +87,7 @@ public class RoomBookingChainTests
         Assert.All(c.Decisions.Values, d => Assert.True(d.IsOpen));
         Assert.Equal(["US-22"], c.WaitingFor("DEC-02"));
         Assert.Equal(["US-11"], c.WaitingFor("DEC-03"));
-        Assert.Equal(["DEC-01"], c.OpenDecisions(c.Stories["US-04"].Decisions));
+        Assert.Equal(["DEC-01"], c.OpenDecisions(c.DecisionsOf(c.Stories["US-04"])));
     }
 
     [Fact]
