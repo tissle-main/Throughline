@@ -186,3 +186,4 @@ button.bdg:hover{border-color:var(--act);color:var(--act)}
 .rows.warn{border-color:color-mix(in srgb,var(--warn) 40%,transparent);background:color-mix(in srgb,var(--warn) 8%,var(--bg))}
 .rows.warn .row{border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
 .rows.warn .row.click:hover{background:color-mix(in srgb,var(--warn) 14%,var(--bg))}
+.state .points{margin-left:10px;color:var(--mut);font-weight:400}
