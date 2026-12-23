@@ -556,7 +556,8 @@
               "type": "string",
               "minLength": 1
             },
-            "uniqueItems": true
+            "uniqueItems": true,
+            "description": "Варіанти — підказка автора питання; відповідь ними не обмежена."
           },
           "owner": {
             "type": "string",
@@ -570,7 +571,7 @@
           "decision": {
             "type": "string",
             "minLength": 1,
-            "description": "Ухвалений варіант; поки поля немає, рішення відкрите."
+            "description": "Відповідь; поки поля немає, рішення відкрите. Не обов'язково один із options."
           },
           "rationale": {
             "type": "string",

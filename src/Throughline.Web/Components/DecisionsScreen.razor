@@ -24,10 +24,10 @@
             </div>
         }
 
-        <section class="sec">
-            <div class="sec-h"><h3>Варіанти</h3></div>
-            @if (dec.Options is { Count: > 0 } options)
-            {
+        @if (dec.Options is { Count: > 0 } options)
+        {
+            <section class="sec">
+                <div class="sec-h"><h3>Варіанти</h3><span class="mut small">підказка автора питання; відповідь ними не обмежена</span></div>
                 <ul class="rows">
                     @foreach (var o in options)
                     {
@@ -40,12 +40,8 @@
                         </li>
                     }
                 </ul>
-            }
-            else
-            {
-                <p class="mut">Варіантів не названо.</p>
-            }
-        </section>
+            </section>
+        }
 
         @if (!dec.IsOpen)
         {
