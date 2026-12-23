@@ -90,7 +90,7 @@
     {
         <section class="sec">
             <div class="sec-h"><h3>Definition of Done</h3></div>
-            <div class="card"><ul class="plain">@foreach (var x in dod) { <li><code>@x.Id</code> @x.Text</li> }</ul></div>
+            <ul class="rows">@foreach (var x in dod) { <li class="row"><div class="row-top"><code class="tag">@x.Id</code><span class="row-t">@x.Text</span></div></li> }</ul>
         </section>
     }
 
@@ -98,7 +98,7 @@
     {
         <section class="sec">
             <div class="sec-h"><h3>Правила проєкту</h3></div>
-            <div class="card"><ul class="plain">@foreach (var x in rules) { <li><code>@x.Id</code> @x.Text</li> }</ul></div>
+            <ul class="rows">@foreach (var x in rules) { <li class="row"><div class="row-top"><code class="tag">@x.Id</code><span class="row-t">@x.Text</span></div></li> }</ul>
         </section>
     }
 </article>
