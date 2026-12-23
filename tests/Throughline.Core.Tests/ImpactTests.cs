@@ -91,7 +91,7 @@ public class ImpactTests
         var before = Doc();
         var after = Doc();
         var dec = after.Decisions!.Single(x => x.Id == "DEC-02");
-        dec.Choice = dec.Options![0];
+        dec.Choice = "Ні: кожен лист рівно один раз";
         dec.Rationale = "Так простіше";
 
         var r = Impact.Compare(before, after);
