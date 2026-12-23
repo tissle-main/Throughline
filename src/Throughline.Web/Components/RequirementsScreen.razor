@@ -1,0 +1,101 @@
+@* Requirements: what the product must do and how well, from the sources. Criteria check them; their state follows the stories of those criteria. *@
+
+@if (Id is { } id && P.Chain.Requirements.TryGetValue(id, out var req))
+{
+    var rp = P.Requirement(id);
+    <article class="pg">
+        <button class="back" @onclick="() => OnGo.InvokeAsync(new View(View.RequirementsTab))">← Усі вимоги</button>
+        <h2 class="pg-title">[@id] @req.Title</h2>
+        <div class="bdgs">
+            <Badge Label="@(Texts.RequirementState(rp.State) + (rp.Criteria > 0 ? $" · {rp.Accepted}/{rp.Criteria}" : ""))" Tone="@Texts.RequirementTone(rp.State)" Title="Стан: скільки критеріїв, що її перевіряють, прийнято" />
+            <Badge Label="@Texts.KindName(req.Kind)" />
+            @if (req.Priority is { } pr) { <Badge Label="@Texts.PriorityName(pr)" Tone="info" Title="Пріоритет" /> }
+            <SourceBadges Chain="P.Chain" Refs="req.Sources" OnGo="OnGo" />
+        </div>
+        <p class="pg-lead">@req.Text</p>
+        @if (req.Target is { } target) { <p><span class="mut">Цільове значення:</span> <b>@target</b></p> }
+
+        <section class="sec">
+            <div class="sec-h"><h3>Перевіряють критерії</h3><span class="mut small">вимога виконана, коли прийнято історії всіх цих критеріїв</span></div>
+            @if (P.Chain.CriteriaChecking(id) is { Count: > 0 } keys)
+            {
+                <ul class="rows">
+                    @foreach (var key in keys)
+                    {
+                        var (story, criterion) = P.Chain.Criteria[key];
+                        var st = P.Story(story.Id!);
+                        <li class="row click" @onclick="() => OpenStory(story.Id)">
+                            <div class="row-top">
+                                <code class="tag">@key</code>
+                                <span class="row-t">@criterion.Text</span>
+                                <span class="state @Texts.StoryTone(st)">@Texts.StoryState(st)</span>
+                            </div>
+                            <div class="mut small">[@story.Id] @story.Title</div>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="note err">Жоден критерій її не перевіряє: незрозуміло, як дізнатися, що вона виконана. Додайте критерій до історії, якої вона стосується, чи нову історію.</p>
+            }
+        </section>
+    </article>
+}
+else
+{
+    var all = (P.Chain.Document.Requirements ?? []).Where(r => r.Id is not null).ToList();
+    var ofKind = all.Where(r => kind == All || r.Kind == kind).ToList();
+    var shown = ofKind.Where(r => filter == All || P.Requirement(r.Id!).State == filter).ToList();
+    <article class="pg">
+        <div class="pg-head">
+            <h2>Вимоги</h2>
+        </div>
+        <div class="kinds" role="tablist" aria-label="Вид вимог">
+            @foreach (var (value, name) in Kinds(all))
+            {
+                <button role="tab" aria-selected="@(value == kind ? "true" : "false")" @onclick="() => kind = value">@name</button>
+            }
+        </div>
+        <Pills Label="Стан" Options="@States(ofKind)" Value="@filter" ValueChanged="v => filter = v" />
+        <ul class="rows">
+            @foreach (var r in shown)
+            {
+                var rp = P.Requirement(r.Id!);
+                <li class="row click" @onclick="() => OpenReq(r.Id)">
+                    <div class="row-top">
+                        <code class="tag">@r.Id</code>
+                        <span class="row-t">@r.Title</span>
+                        @if (kind == All) { <Badge Label="@Texts.KindName(r.Kind)" /> }
+                        <SourceBadges Chain="P.Chain" Refs="r.Sources" OnGo="OnGo" />
+                        <span class="state @Texts.RequirementTone(rp.State)">@Texts.RequirementState(rp.State)@(rp.Criteria > 0 ? $" · {rp.Accepted}/{rp.Criteria}" : "")</span>
+                    </div>
+                </li>
+            }
+        </ul>
+        @if (shown.Count == 0) { <p class="mut">Таких вимог немає.</p> }
+    </article>
+}
+
+@code {
+    [Parameter, EditorRequired] public Progress P { get; set; } = null!;
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public EventCallback<View> OnGo { get; set; }
+
+    private const string All = "all";
+    private string kind = All, filter = All;
+
+    private static readonly string[] Order = [RequirementState.Uncovered, RequirementState.Planned, RequirementState.Partial, RequirementState.Done];
+
+    private static IEnumerable<(string, string)> Kinds(List<Requirement> all) =>
+        [(All, $"Усі · {all.Count}"), .. RequirementRules.Kinds.Select(k => (k.Kind, $"{Texts.KindGroup(k.Kind)} · {all.Count(r => r.Kind == k.Kind)}"))];
+
+    private IEnumerable<(string, string)> States(List<Requirement> list) =>
+        [(All, $"усі · {list.Count}"), .. Order.Select(s => (s, $"{Texts.RequirementState(s)} · {list.Count(r => P.Requirement(r.Id!).State == s)}"))];
+
+    private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
+    private Task OpenTask(string? id) => OnGo.InvokeAsync(View.Of("task:" + id));
+    private Task OpenReq(string? id) => OnGo.InvokeAsync(View.Of("req:" + id));
+    private Task OpenSrc(string? id) => OnGo.InvokeAsync(View.Of("src:" + id));
+    private Task OpenGoal(string? id) => OnGo.InvokeAsync(View.Of("goal:" + id));
+}

@@ -1,0 +1,178 @@
+@* Stories: the centre of the work. A story is one branch and one PR that QA checks whole; its page has its criteria and its tasks. *@
+
+@if (Id is { } id && P.Chain.Stories.TryGetValue(id, out var story))
+{
+    var st = P.Story(id);
+    var (closed, all) = P.Criteria(id);
+    var role = story.As is not null && P.Chain.Roles.TryGetValue(story.As, out var r) ? r.Name : story.As;
+    var waiting = P.WaitingFor(id);
+    var open = P.Chain.OpenDecisions(story.Decisions);
+    <article class="pg">
+        <button class="back" @onclick="() => OnGo.InvokeAsync(new View(View.StoriesTab))">← Усі історії</button>
+        <h2 class="pg-title">[@id] @story.Title</h2>
+        <div class="bdgs">
+            <Badge Label="@Texts.StoryState(st)" Tone="@Texts.StoryTone(st)" Title="Стан історії" />
+            @foreach (var g in story.Goals ?? [])
+            {
+                <Badge Label="@g" Tone="info" Title="@(P.Chain.Goals.TryGetValue(g, out var goal) ? "Ціль: " + goal.Text : "Ціль")" OnClick="@(() => OpenGoal(g))" />
+            }
+            @foreach (var d in story.Decisions ?? [])
+            {
+                var cur = P.Chain.Current(d);
+                var dec = P.Chain.Decisions.GetValueOrDefault(cur);
+                <Badge Label="@cur" Tone="@(dec?.IsOpen == true ? "warn" : "ok")" Title="@(dec is null ? "Рішення" : (dec.IsOpen ? "Відкрите рішення: " : "Ухвалене рішення: ") + dec.Question)" />
+            }
+            @if (story.Owner is { } owner) { <span class="mut small">Власник: @owner</span> }
+        </div>
+        <p class="pg-lead">Як <b>@role</b>, я хочу @story.Want@(story.SoThat is { } why ? $", щоб {why}" : "").</p>
+
+        @if (waiting.Count > 0)
+        {
+            <div class="note warn">
+                <b>Чекає на історії:</b>
+                @foreach (var w in waiting)
+                {
+                    <button class="lnk" @onclick="() => OpenStory(w)">[@w] @P.Chain.Stories[w].Title</button>
+                }
+                <span class="mut">Почати можна, коли їх приймуть.</span>
+            </div>
+        }
+        @foreach (var d in open)
+        {
+            var dec = P.Chain.Decisions[d];
+            <div class="note warn">
+                <b>Відкрите рішення @d:</b> @dec.Question
+                <span class="mut">Варіанти: @string.Join(" · ", dec.Options ?? []). Вирішує @(dec.Owner ?? "власник"); доти історію не віддати на перевірку.</span>
+            </div>
+        }
+
+        <section class="sec">
+            <div class="sec-h"><h3>Критерії приймання</h3><span class="mut small">закрито задачами @closed/@all</span></div>
+            <div class="meter"><span style="width:@(Svg.N(all == 0 ? 0 : 100.0 * closed / all))%"></span></div>
+            <ul class="rows">
+                @foreach (var a in story.Acceptance ?? [])
+                {
+                    var key = Chain.Key(id, a.Id);
+                    var done = P.State.Criteria.GetValueOrDefault(key)?.Done == true;
+                    <li class="row ac">
+                        <div class="row-top">
+                            <code class="tag">@a.Id</code>
+                            <span class="row-t">@a.Text</span>
+                            @if (Tests?.Criteria.GetValueOrDefault(key) is { } marked)
+                            {
+                                var (label, tone) = marked.Count == 0 ? ("без тестів", "warn") : Tests.Verified(key) ? ("тести зелені", "ok") : ("тести не зелені", "err");
+                                <Badge Label="@label" Tone="@tone" />
+                            }
+                            <span class="state @(done ? "ok" : "")">@(done ? "закрито" : "")</span>
+                        </div>
+                        @if (a.Checks is { Count: > 0 })
+                        {
+                            <div class="bdgs">
+                                @foreach (var q in a.Checks)
+                                {
+                                    <Badge Label="@q" Title="@(P.Chain.Requirements.TryGetValue(q, out var req) ? "Вимога: " + req.Title : "Вимога")" OnClick="@(() => OpenReq(q))" />
+                                }
+                            </div>
+                        }
+                        @if (a.Examples is { Count: > 0 } ex)
+                        {
+                            <details class="ex">
+                                <summary>Приклади · @ex.Count</summary>
+                                <ul>@foreach (var e in ex) { <li>@e</li> }</ul>
+                            </details>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+
+        <section class="sec">
+            <div class="sec-h"><h3>Задачі</h3><span class="mut small">виконуються паралельно, кожна — гілка й PR у гілку історії</span></div>
+            @if (P.Chain.TasksOf(story) is { Count: > 0 } tasks)
+            {
+                <ul class="rows">
+                    @foreach (var t in tasks)
+                    {
+                        var ts = P.Task(t.Id!);
+                        <li class="row click" @onclick="() => OpenTask(t.Id!)">
+                            <div class="row-top">
+                                <code class="tag">@t.Id</code>
+                                <span class="row-t">@t.Title</span>
+                                @foreach (var c in t.Covers ?? []) { <Badge Label="@c[(c.IndexOf('/') + 1)..]" Title="@c" /> }
+                                <span class="state @Texts.TaskTone(ts)">@Texts.TaskState(ts)</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="mut">Задач ще немає: виконавець розбиває історію на задачі.</p>
+            }
+        </section>
+
+        @if (P.Chain.Schedule is { } s && s.Waiting(id) is { Count: > 0 } next)
+        {
+            <section class="sec">
+                <div class="sec-h"><h3>На цю історію чекають</h3></div>
+                <div class="bdgs">
+                    @foreach (var n in next) { <Badge Label="@n" Title="@P.Chain.Stories[n].Title" OnClick="@(() => OpenStory(n))" /> }
+                </div>
+            </section>
+        }
+    </article>
+}
+else
+{
+    var stories = (P.Chain.Document.Stories ?? []).Where(s => s.Id is not null).OrderByDescending(s => s.Id, StringComparer.Ordinal).ToList();
+    var shown = stories.Where(s => filter == All || P.Story(s.Id!) == filter).ToList();
+    <article class="pg">
+        <div class="pg-head">
+            <h2>Історії</h2>
+            <Pills Label="Показати" Options="@Options(stories)" Value="@filter" ValueChanged="v => filter = v" />
+        </div>
+        <ul class="rows">
+            @foreach (var s in shown)
+            {
+                var st = P.Story(s.Id!);
+                var (closed, all) = P.Criteria(s.Id!);
+                <li class="row click" @onclick="() => OpenStory(s.Id!)">
+                    <div class="row-top">
+                        <code class="tag">@s.Id</code>
+                        <span class="row-t">@s.Title</span>
+                        @foreach (var g in s.Goals ?? []) { <Badge Label="@g" Tone="info" Title="@(P.Chain.Goals.GetValueOrDefault(g)?.Text)" /> }
+                        @if (P.Chain.OpenDecisions(s.Decisions).Count > 0) { <Badge Label="рішення" Tone="warn" Title="Чекає відкритого рішення" /> }
+                        <span class="mut small">@closed/@all</span>
+                        <span class="state @Texts.StoryTone(st)">@Texts.StoryState(st)</span>
+                    </div>
+                </li>
+            }
+        </ul>
+        @if (shown.Count == 0) { <p class="mut">Таких історій немає.</p> }
+    </article>
+}
+
+@code {
+    [Parameter, EditorRequired] public Progress P { get; set; } = null!;
+    [Parameter] public TestCoverage? Tests { get; set; }
+
+    /// <summary>The story whose page is open; null shows the list.</summary>
+    [Parameter] public string? Id { get; set; }
+
+    [Parameter] public EventCallback<View> OnGo { get; set; }
+
+    private const string All = "all";
+    private string filter = All;
+
+    private static readonly string[] States = [StoryState.Waiting, StoryState.Ready, StoryState.InProgress, StoryState.Check, StoryState.Accepted];
+
+    private IEnumerable<(string, string)> Options(List<Story> stories) =>
+        [(All, $"усі · {stories.Count}"), .. States.Select(s => (s, $"{Texts.StoryState(s)} · {stories.Count(x => P.Story(x.Id!) == s)}"))];
+
+
+    private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
+    private Task OpenTask(string? id) => OnGo.InvokeAsync(View.Of("task:" + id));
+    private Task OpenReq(string? id) => OnGo.InvokeAsync(View.Of("req:" + id));
+    private Task OpenSrc(string? id) => OnGo.InvokeAsync(View.Of("src:" + id));
+    private Task OpenGoal(string? id) => OnGo.InvokeAsync(View.Of("goal:" + id));
+}

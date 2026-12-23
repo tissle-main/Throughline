@@ -40,20 +40,54 @@ public static class Texts
     public static readonly IEnumerable<(string, string)> KindOptions =
         RequirementRules.Kinds.Select(k => (k.Kind, $"{KindName(k.Kind)} ({k.Prefix}-)"));
 
-    /// <summary>What a selection key names: "story:US-08" → "Історія".</summary>
-    public static string NodeKind(string type) => type switch
+    public static string StoryState(string state) => state switch
     {
-        "vision" => "Бачення",
-        "role" => "Роль",
-        "goal" => "Ціль",
-        "term" => "Термін",
-        "req" => "Вимога",
-        "story" => "Історія",
-        "ac" => "Критерій приймання",
-        "task" => "Задача",
-        "dec" => "Рішення",
-        "dod" => "Definition of Done",
-        "conv" => "Правило проєкту",
+        Core.StoryState.Waiting => "чекає",
+        Core.StoryState.Ready => "можна починати",
+        Core.StoryState.InProgress => "в роботі",
+        Core.StoryState.Check => "перевірка",
+        Core.StoryState.Accepted => "прийнята",
+        _ => state,
+    };
+
+    public static string StoryTone(string state) => state switch
+    {
+        Core.StoryState.Waiting => "warn",
+        Core.StoryState.Ready => "act",
+        Core.StoryState.InProgress => "act",
+        Core.StoryState.Check => "info",
+        Core.StoryState.Accepted => "ok",
+        _ => "",
+    };
+
+    public static string TaskState(string state) => state switch
+    {
+        Core.TaskState.InProgress => "в роботі",
+        Core.TaskState.Done => "завершена",
+        _ => "не розпочата",
+    };
+
+    public static string TaskTone(string state) => state switch
+    {
+        Core.TaskState.InProgress => "act",
+        Core.TaskState.Done => "ok",
+        _ => "",
+    };
+
+    public static string RequirementState(string state) => state switch
+    {
+        Core.RequirementState.Uncovered => "не покрита",
+        Core.RequirementState.Planned => "заплановано",
+        Core.RequirementState.Partial => "частково",
+        Core.RequirementState.Done => "виконана",
+        _ => state,
+    };
+
+    public static string RequirementTone(string state) => state switch
+    {
+        Core.RequirementState.Uncovered => "err",
+        Core.RequirementState.Partial => "act",
+        Core.RequirementState.Done => "ok",
         _ => "",
     };
 }

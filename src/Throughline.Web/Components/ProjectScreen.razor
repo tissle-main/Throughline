@@ -1,0 +1,101 @@
+@* The project: why it exists (the vision), for whom (roles), what it is for (goals with their computed state), and the words and rules everyone shares. *@
+
+@{
+    var doc = P.Chain.Document;
+    var v = doc.Vision;
+}
+<article class="pg">
+    <div class="pg-head">
+        <h2>@(v?.Product ?? "Проєкт")</h2>
+        @if (v?.Owner is { } owner) { <span class="mut small">Власник бачення: @owner</span> }
+    </div>
+    @if (v?.Problem is { } problem) { <p class="pg-lead"><span class="mut">Проблема.</span> @problem</p> }
+    @if (v?.Value is { } value) { <p class="pg-lead"><span class="mut">Цінність.</span> @value</p> }
+    @if (v?.OutOfScope is { Count: > 0 } outside)
+    {
+        <p class="mut small">Поза межами:</p>
+        <ul class="plain">@foreach (var x in outside) { <li>@x</li> }</ul>
+    }
+
+    <section class="sec" id="goals">
+        <div class="sec-h"><h3>Цілі</h3><span class="mut small">стан — скільки історій цілі прийнято</span></div>
+        <ul class="rows">
+            @foreach (var g in v?.Goals ?? [])
+            {
+                var gp = P.Goal(g.Id ?? "");
+                <li class="row @(Focus == "goal:" + g.Id ? "sel" : "")" id="@("goal-" + g.Id)">
+                    <div class="row-top">
+                        <code class="tag">@g.Id</code>
+                        <span class="row-t">@g.Text</span>
+                        @if (g.Priority is { } pr) { <Badge Label="@Texts.PriorityName(pr)" Tone="info" Title="Пріоритет" /> }
+                        <SourceBadges Chain="P.Chain" Refs="g.Sources" OnGo="OnGo" />
+                        <span class="state @(gp.Stories > 0 && gp.Accepted == gp.Stories ? "ok" : "")">@gp.Accepted/@gp.Stories прийнято</span>
+                    </div>
+                    <div class="meter"><span style="width:@(Svg.N(gp.Stories == 0 ? 0 : 100.0 * gp.Accepted / gp.Stories))%"></span></div>
+                </li>
+            }
+        </ul>
+    </section>
+
+    <section class="sec" id="roles">
+        <div class="sec-h"><h3>Ролі</h3><span class="mut small">від чийого імені пишуться історії</span></div>
+        <ul class="rows">
+            @foreach (var r in v?.Roles ?? [])
+            {
+                var n = P.Chain.StoriesOfRole(r.Id ?? "").Count;
+                <li class="row @(Focus == "role:" + r.Id ? "sel" : "")">
+                    <div class="row-top">
+                        <code class="tag">@r.Id</code>
+                        <span class="row-t"><b>@r.Name</b>@(r.Needs is { } needs ? " — " + needs : "")</span>
+                        <span class="state">@n @Svg.Plural(n, "історія", "історії", "історій")</span>
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+
+    @if (doc.Glossary is { Count: > 0 } glossary)
+    {
+        <section class="sec">
+            <div class="sec-h"><h3>Словник</h3></div>
+            <dl class="fields">
+                @foreach (var t in glossary)
+                {
+                    <dt>@t.Term</dt>
+                    <dd>@t.Means@if (t.Not is { Count: > 0 } not) { <span class="mut small"> Не вживати: @string.Join(", ", not).</span> }</dd>
+                }
+            </dl>
+        </section>
+    }
+
+    @if (doc.DefinitionOfDone is { Count: > 0 } dod)
+    {
+        <section class="sec">
+            <div class="sec-h"><h3>Definition of Done</h3><span class="mut small">для кожної задачі</span></div>
+            <ul class="plain">@foreach (var x in dod) { <li><code>@x.Id</code> @x.Text</li> }</ul>
+        </section>
+    }
+
+    @if (doc.Conventions is { Count: > 0 } rules)
+    {
+        <section class="sec">
+            <div class="sec-h"><h3>Правила проєкту</h3><span class="mut small">контекст для людей і агентів</span></div>
+            <ul class="plain">@foreach (var x in rules) { <li><code>@x.Id</code> @x.Text</li> }</ul>
+        </section>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Progress P { get; set; } = null!;
+
+    /// <summary>A goal or a role to mark: "goal:G-1".</summary>
+    [Parameter] public string? Focus { get; set; }
+
+    [Parameter] public EventCallback<View> OnGo { get; set; }
+
+    private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
+    private Task OpenTask(string? id) => OnGo.InvokeAsync(View.Of("task:" + id));
+    private Task OpenReq(string? id) => OnGo.InvokeAsync(View.Of("req:" + id));
+    private Task OpenSrc(string? id) => OnGo.InvokeAsync(View.Of("src:" + id));
+    private Task OpenGoal(string? id) => OnGo.InvokeAsync(View.Of("goal:" + id));
+}

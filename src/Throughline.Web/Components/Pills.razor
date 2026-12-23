@@ -1,0 +1,14 @@
+@* Filter of a list: one choice of a few, each with how many items it shows. *@
+<div class="pills" role="group" aria-label="@Label">
+    @foreach (var (value, name) in Options)
+    {
+        <button type="button" aria-pressed="@(value == Value ? "true" : "false")" @onclick="() => ValueChanged.InvokeAsync(value)">@name</button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public IEnumerable<(string Value, string Name)> Options { get; set; } = [];
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+}

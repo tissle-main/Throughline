@@ -1,0 +1,18 @@
+@* Badges of the sources a goal, requirement or decision comes from; each opens its source. *@
+@foreach (var r in Refs ?? [])
+{
+    <Badge Label="@r" Title="@(Chain.SourceTitle(r) is { } t ? "Джерело: " + t : "Джерела немає в каталозі")" Tone="@(Chain.SourceOf(r) is null ? "err" : "src")"
+           OnClick="@(() => OpenSrc(Chain.SourceOf(r)?.Id ?? r))" />
+}
+
+@code {
+    [Parameter, EditorRequired] public Chain Chain { get; set; } = null!;
+    [Parameter] public List<string>? Refs { get; set; }
+    [Parameter] public EventCallback<View> OnGo { get; set; }
+
+    private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
+    private Task OpenTask(string? id) => OnGo.InvokeAsync(View.Of("task:" + id));
+    private Task OpenReq(string? id) => OnGo.InvokeAsync(View.Of("req:" + id));
+    private Task OpenSrc(string? id) => OnGo.InvokeAsync(View.Of("src:" + id));
+    private Task OpenGoal(string? id) => OnGo.InvokeAsync(View.Of("goal:" + id));
+}

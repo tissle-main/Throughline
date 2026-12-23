@@ -1,0 +1,19 @@
+@* A small label in the GitHub style: a code, a kind or a state; with OnClick it opens what it names. *@
+@if (OnClick.HasDelegate)
+{
+    <button type="button" class="bdg @Tone" title="@Title" @onclick="OnClick" @onclick:stopPropagation="true">@Label</button>
+}
+else
+{
+    <span class="bdg @Tone" title="@Title">@Label</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>ok, warn, err, act, info or empty for a plain label.</summary>
+    [Parameter] public string? Tone { get; set; }
+
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+}

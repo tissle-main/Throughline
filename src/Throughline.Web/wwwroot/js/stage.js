@@ -1,4 +1,4 @@
-// Small browser helpers: the draft kept in this browser, reading and saving files, text measuring.
+// Small browser helpers: the draft kept in this browser, reading and saving files.
 window.throughline = {
     // The document being edited lives only in this browser until it is saved elsewhere.
     loadDraft() {
@@ -34,11 +34,9 @@ window.throughline = {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
 
-    // Widest of the given texts in the given CSS font, in pixels (after web fonts have loaded).
-    async textWidth(texts, font) {
-        await document.fonts.ready;
-        const ctx = (this._canvas ??= document.createElement("canvas")).getContext("2d");
-        ctx.font = font;
-        return Math.max(0, ...texts.map(t => ctx.measureText(t).width));
+    // A new page starts at its top, as in a browser.
+    top() {
+        document.querySelector(".stage")?.scrollTo(0, 0);
+        window.scrollTo(0, 0);
     }
 };

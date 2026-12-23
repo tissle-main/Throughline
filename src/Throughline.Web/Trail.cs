@@ -1,24 +1,41 @@
 namespace Throughline.Web;
 
 /// <summary>
-/// What the page shows: a tab (in the URL as ?tab=, the overview when absent) and the selected element, by key: "story:US-08", "task:T-12", "req:REQ-016",
-/// "ac:US-08/AC-2", "goal:G-1", "role:user", "dec:DEC-02", "dod:DOD-1", "term:Активне бронювання" or "vision".
+/// What the page shows: a tab (in the URL as ?tab=, the stories when absent) and the element whose page is open, by key:
+/// "story:US-08", "task:T-12", "req:REQ-016", "src:SRC-01" or "goal:G-1" (a goal opens on the project page).
 /// </summary>
-public sealed record View(string Tab = View.OverviewTab, string? Node = null)
+public sealed record View(string Tab = View.StoriesTab, string? Node = null)
 {
-    public const string OverviewTab = "overview", DecisionsTab = "decisions", TasksTab = "tasks", ChecksTab = "checks", ClientTab = "client", LinksTab = "links", EditorTab = "editor";
+    public const string SourcesTab = "sources", ProjectTab = "project", RequirementsTab = "reqs", StoriesTab = "stories", TasksTab = "tasks";
 
-    /// <summary>Screens for the people of the team; the rest are tools over the whole chain.</summary>
-    public static readonly string[] Screens = [OverviewTab, DecisionsTab, TasksTab, ChecksTab, ClientTab], Tools = [LinksTab, EditorTab];
+    /// <summary>The tabs in the order of the chain: where intent comes from, down to the work.</summary>
+    public static readonly string[] Screens = [SourcesTab, ProjectTab, RequirementsTab, StoriesTab, TasksTab];
 
     public static readonly View None = new();
 
-    public static string TabName(string tab) => tab switch { EditorTab => "Редактор", LinksTab => "Зв'язки", DecisionsTab => "Рішення", TasksTab => "Задачі", ChecksTab => "Перевірка", ClientTab => "Для клієнта", _ => "Огляд" };
+    public static string TabName(string tab) => tab switch
+    {
+        SourcesTab => "Джерела",
+        ProjectTab => "Проєкт",
+        RequirementsTab => "Вимоги",
+        TasksTab => "Задачі",
+        _ => "Історії",
+    };
+
+    /// <summary>The tab that shows an element's page.</summary>
+    public static View Of(string key) => new(Split(key).Type switch
+    {
+        "src" => SourcesTab,
+        "goal" or "role" => ProjectTab,
+        "req" => RequirementsTab,
+        "task" => TasksTab,
+        _ => StoriesTab,
+    }, key);
 
     public static (string Type, string Id) Split(string key) =>
         key.IndexOf(':') is var i and >= 0 ? (key[..i], key[(i + 1)..]) : (key, "");
 
-    public string Describe() => Node is null ? TabName(Tab) : Split(Node) is (var type, "") ? Texts.NodeKind(type) : Split(Node).Id;
+    public string Describe() => Node is null ? TabName(Tab) : Split(Node).Id;
 }
 
 /// <summary>

@@ -1,0 +1,148 @@
+@* Sources: the documents intent was taken from — a brief, letters, meeting notes. They are read, not edited; goals, requirements and decisions refer to them by code. *@
+
+@if (Id is { } id && P.Chain.Sources.TryGetValue(id, out var src))
+{
+    var refs = P.Chain.ReferencesTo(id);
+    <article class="pg">
+        <button class="back" @onclick="() => OnGo.InvokeAsync(new View(View.SourcesTab))">← Усі джерела</button>
+        <h2 class="pg-title">[@id] @src.Title</h2>
+        <div class="bdgs">
+            @if (src.Kind is { } k) { <Badge Label="@k" /> }
+            @if (P.Chain.ReplacedBy.TryGetValue(id, out var by))
+            {
+                <Badge Label="@("замінено " + by)" Tone="warn" Title="Є новіша версія" OnClick="@(() => OpenSrc(by))" />
+            }
+            @if (src.Replaces is { } old)
+            {
+                <Badge Label="@("замінює " + old)" Tone="info" OnClick="@(() => OpenSrc(old))" />
+            }
+        </div>
+        <dl class="fields">
+            @if (src.From is { } from) { <dt>Від кого</dt><dd>@from</dd> }
+            <dt>Файл</dt><dd>@if (src.File is { } file) { <code>@file</code> } else { <span class="mut">не покладено — лише опис</span> }</dd>
+        </dl>
+
+        @if (src.Parts is { Count: > 0 } parts)
+        {
+            <section class="sec">
+                <div class="sec-h"><h3>Частини</h3><span class="mut small">посилаються на частину, якщо джерело велике</span></div>
+                <ul class="rows">
+                    @foreach (var part in parts)
+                    {
+                        var used = Uses(part.Id);
+                        <li class="row">
+                            <div class="row-top">
+                                <code class="tag">@part.Id</code>
+                                <span class="row-t">@part.Title</span>
+                                @if (part.File is { } pf) { <code class="small">@pf</code> }
+                                <span class="state @(used.Count == 0 ? "" : "ok")">@Count(used.Count)</span>
+                            </div>
+                            @if (used.Count > 0)
+                            {
+                                <div class="bdgs">@foreach (var u in used) { @Ref(u) }</div>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <section class="sec">
+            <div class="sec-h"><h3>Що з нього виведено</h3><span class="mut small">@Count(refs.Count)</span></div>
+            @if (refs.Count == 0)
+            {
+                <p class="mut">Ще нічого: джерело чекає розбору на цілі, вимоги й відповіді на рішення.</p>
+            }
+            <ul class="rows">
+                @foreach (var key in refs)
+                {
+                    var (type, rid) = View.Split(key);
+                    <li class="row @(type == "dec" ? "" : "click")" @onclick="() => OpenRef(key)">
+                        <div class="row-top">
+                            <code class="tag">@rid</code>
+                            <span class="row-t">@Title(key)</span>
+                            <Badge Label="@Kind(type)" />
+                        </div>
+                    </li>
+                }
+            </ul>
+        </section>
+    </article>
+}
+else
+{
+    var sources = P.Chain.Document.Sources ?? [];
+    <article class="pg">
+        <div class="pg-head">
+            <h2>Джерела</h2>
+            <span class="mut small">вхідні документи: їх не редагують, а розбирають на цілі, вимоги й рішення</span>
+        </div>
+        <ul class="rows">
+            @foreach (var s in sources.Where(s => s.Id is not null))
+            {
+                var n = P.Chain.ReferencesTo(s.Id!).Count;
+                <li class="row click" @onclick="() => OpenSrc(s.Id)">
+                    <div class="row-top">
+                        <code class="tag">@s.Id</code>
+                        <span class="row-t">@s.Title</span>
+                        @if (s.Kind is { } k) { <Badge Label="@k" /> }
+                        @if (P.Chain.ReplacedBy.ContainsKey(s.Id!)) { <Badge Label="замінено" Tone="warn" /> }
+                        @if (s.Parts is { Count: > 0 } parts) { <span class="mut small">@parts.Count @Svg.Plural(parts.Count, "частина", "частини", "частин")</span> }
+                        <span class="state @(n == 0 ? "warn" : "info")">@Count(n)</span>
+                    </div>
+                </li>
+            }
+        </ul>
+        @if (sources.Count == 0) { <p class="mut">Джерел ще немає. Додайте їх у <code>sources.thrln</code>, а самі файли — у теку <code>sources/</code>.</p> }
+    </article>
+}
+
+@code {
+    [Parameter, EditorRequired] public Progress P { get; set; } = null!;
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public EventCallback<View> OnGo { get; set; }
+
+    private static string Count(int n) => n == 0 ? "не використано" : $"{n} {Svg.Plural(n, "посилання", "посилання", "посилань")}";
+
+    /// <summary>What refers to exactly this part.</summary>
+    private List<string> Uses(string? part)
+    {
+        var doc = P.Chain.Document;
+        return part is null ? [] :
+        [
+            .. (doc.Vision?.Goals ?? []).Where(g => g.Sources?.Contains(part) == true).Select(g => "goal:" + g.Id),
+            .. (doc.Requirements ?? []).Where(r => r.Sources?.Contains(part) == true).Select(r => "req:" + r.Id),
+            .. (doc.Decisions ?? []).Where(x => x.Sources?.Contains(part) == true).Select(x => "dec:" + x.Id),
+        ];
+    }
+
+    private string? Title(string key) => View.Split(key) switch
+    {
+        ("goal", var id) => P.Chain.Goals.GetValueOrDefault(id)?.Text,
+        ("req", var id) => P.Chain.Requirements.GetValueOrDefault(id)?.Title,
+        ("dec", var id) => P.Chain.Decisions.GetValueOrDefault(id)?.Question,
+        _ => null,
+    };
+
+    private static string Kind(string type) => type switch { "goal" => "ціль", "req" => "вимога", "dec" => "рішення", _ => type };
+
+    private RenderFragment Ref(string key) => __builder =>
+    {
+        var (type, id) = View.Split(key);
+        if (type == "dec")
+        {
+            <Badge Label="@id" Title="@Title(key)" />
+        }
+        else
+        {
+            <Badge Label="@id" Title="@Title(key)" OnClick="@(() => OnGo.InvokeAsync(View.Of(key)))" />
+        }
+    };
+
+    private Task OpenStory(string? id) => OnGo.InvokeAsync(View.Of("story:" + id));
+    private Task OpenTask(string? id) => OnGo.InvokeAsync(View.Of("task:" + id));
+    private Task OpenReq(string? id) => OnGo.InvokeAsync(View.Of("req:" + id));
+    private Task OpenSrc(string? id) => OnGo.InvokeAsync(View.Of("src:" + id));
+    private Task OpenGoal(string? id) => OnGo.InvokeAsync(View.Of("goal:" + id));
+    private Task OpenRef(string key) => View.Split(key).Type == "dec" ? Task.CompletedTask : OnGo.InvokeAsync(View.Of(key));
+}

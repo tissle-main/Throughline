@@ -15,76 +15,16 @@
     <nav class="tabs" aria-label="Екрани">
         @foreach (var t in View.Screens)
         {
-            <button aria-pressed="@(tab == t ? "true" : "false")" @onclick="() => Go(new View(t, node))">@View.TabName(t)</button>
+            <button aria-pressed="@(tab == t ? "true" : "false")" @onclick="() => Go(new View(t))">@View.TabName(t)</button>
         }
     </nav>
     <label class="tabs-small">
         <span class="sr-only">Екран</span>
-        <select value="@tab" @onchange="e => Go(new View(e.Value?.ToString() ?? View.OverviewTab, node))">
-            @foreach (var t in View.Screens.Concat(View.Tools)) { <option value="@t">@View.TabName(t)</option> }
+        <select value="@tab" @onchange="e => Go(new View(e.Value?.ToString() ?? View.StoriesTab))">
+            @foreach (var t in View.Screens) { <option value="@t">@View.TabName(t)</option> }
         </select>
     </label>
     <div class="files">
-        @if (source is not null && pending.Count > 0)
-        {
-            <button class="btn" @onclick="() => OpenDialog(GitHubDialog.ProposeMode)">@(proposal is null ? "Запропонувати зміни" : $"Додати до PR #{proposal.Number}") · @pending.Count</button>
-        }
-        else if (proposal is not null)
-        {
-            <a class="mut small" href="@proposal.Url" target="_blank" rel="noopener">PR #@proposal.Number</a>
-        }
-        @if (Doc?.Team is { Count: > 0 } team)
-        {
-            <div class="menu-wrap">
-                <button class="btn ghost menu-btn" aria-haspopup="menu" aria-expanded="@(menu == MeMenu ? "true" : "false")" @onclick="() => Toggle(MeMenu)"
-                        title="Хто ви в команді: ваші питання й ваш екран">
-                    <span class="menu-src">@(me?.Name ?? "Хто ви?")</span>
-                    @if (Mine is { Count: > 0 } mine) { <span class="me-count" aria-label="@($"питань: {mine.Count}")">@mine.Count</span> }
-                    <span aria-hidden="true">▾</span>
-                </button>
-                @if (menu == MeMenu)
-                {
-                    <div class="menu right me-menu" role="menu">
-                        @if (Mine is { } box)
-                        {
-                            <div class="me-head">Мої питання</div>
-                            @if (box.Count == 0) { <p class="mut small me-none">Нічого не чекає на вашу відповідь.</p> }
-                            @foreach (var q in box.Decisions)
-                            {
-                                var d = chain!.Decisions[q.Decision];
-                                <button role="menuitem" @onclick="() => { menu = null; OpenDecision(q.Decision); }">
-                                    <b>@(d.Question ?? q.Decision)</b>
-                                    <span>@q.Decision · @(q.Escalated ? "вирішуєте як " + d.EscalateTo : "ви власник")@(q.Held > 0 ? $" · чекає {q.Held} {Svg.Plural(q.Held, "задача", "задачі", "задач")}" : "")</span>
-                                </button>
-                            }
-                            @foreach (var s in box.Suspect)
-                            {
-                                <button role="menuitem" @onclick="() => { menu = null; Go(new View(tab, s.Key)); }">
-                                    <b>@s.Story: зроблену задачу @s.Task треба переглянути</b>
-                                    <span>змінено @View.Split(s.Key).Id після того, як її зробили</span>
-                                </button>
-                            }
-                            <button role="menuitem" @onclick="() => { menu = null; Go(Home(box)); }">
-                                <b>Мій екран: @View.TabName(HomeTab(box))</b><span>@string.Join(", ", box.Person.Roles ?? [])</span>
-                            </button>
-                            <hr />
-                        }
-                        <div class="me-head">Хто ви?</div>
-                        @foreach (var p in team.Where(p => !string.IsNullOrWhiteSpace(p.Name)))
-                        {
-                            <button role="menuitem" aria-current="@(p.Name == me?.Name ? "page" : null)" @onclick="() => ChooseMe(p)">
-                                <b>@p.Name</b><span>@string.Join(", ", p.Roles ?? [])@(string.IsNullOrWhiteSpace(p.Github) ? "" : " · @" + p.Github)</span>
-                            </button>
-                        }
-                        @if (me is not null)
-                        {
-                            <hr />
-                            <button role="menuitem" @onclick="() => ChooseMe(null)">Не вказувати</button>
-                        }
-                    </div>
-                }
-            </div>
-        }
         <div class="menu-wrap">
             <button class="btn ghost menu-btn" aria-haspopup="menu" aria-expanded="@(menu == SourceMenu ? "true" : "false")" @onclick="() => Toggle(SourceMenu)"
                     title="Звідки документ і куди його зберегти">
@@ -113,21 +53,6 @@
                     <button role="menuitem" @onclick="LoadSample">Приклад (RoomBooking)</button>
                     <hr />
                     <button role="menuitem" @onclick="Download" disabled="@(files.Count == 0)">Завантажити @(folder ? "теку (.zip)" : "файл")</button>
-                </div>
-            }
-        </div>
-        <div class="menu-wrap">
-            <button class="btn ghost menu-btn" aria-haspopup="menu" aria-expanded="@(menu == ToolsMenu ? "true" : "false")" aria-pressed="@(View.Tools.Contains(tab) ? "true" : "false")"
-                    @onclick="() => Toggle(ToolsMenu)">@(View.Tools.Contains(tab) ? View.TabName(tab) : "Інструменти") <span aria-hidden="true">▾</span></button>
-            @if (menu == ToolsMenu)
-            {
-                <div class="menu right" role="menu">
-                    @foreach (var t in View.Tools)
-                    {
-                        <button role="menuitem" aria-current="@(tab == t ? "page" : null)" @onclick="() => { menu = null; Go(new View(t, node)); }">
-                            <b>@View.TabName(t)</b><span>@ToolHint(t)</span>
-                        </button>
-                    }
                     @if (GitHub.SignedIn)
                     {
                         <hr />
@@ -157,91 +82,61 @@
 
 @if (dialog is not null)
 {
-    <GitHubDialog Mode="@dialog" Source="source" Proposal="proposal" CanPush="canPush" Changes="pending" Message="@dialogMessage"
-                  OnOpened="Opened" OnProposed="Proposed" OnClose="() => dialog = null" />
+    <GitHubDialog Mode="@dialog" Source="source" Proposal="null" CanPush="false" Changes="[]" Message="@dialogMessage"
+                  OnOpened="Opened" OnClose="() => dialog = null" />
 }
 
-<div class="main @(SideOpen ? "open" : "")">
-    <div class="stage @(tab == View.EditorTab ? "stage-editor" : "")">
-        @if (tab == View.EditorTab)
+<div class="main">
+    <div class="stage">
+        @if (Result is not null && Result.Diagnostics.Items.Count > 0)
         {
-            <Editor Doc="doc ?? new ThroughlineDocument()" Yaml="@YamlOf(node)" YamlFile="@FileOf(node)" Diagnostics="Result?.Diagnostics.Items" Selected="@node"
-                    CanUndo="undo.Count > 0" OnSelect="SelectKey" OnChanged="Changed" OnUndo="Undo" OnApplyYaml="ApplyYaml" />
+            var errors = Result.Diagnostics.Errors.Count();
+            var warnings = Result.Diagnostics.Warnings.Count();
+            <details class="diag-box" open="@(errors > 0)">
+                <summary>
+                    @if (errors > 0) { <b class="err">@errors @Svg.Plural(errors, "помилка", "помилки", "помилок")</b> }
+                    @if (warnings > 0) { <b class="warn">@warnings @Svg.Plural(warnings, "розрив", "розриви", "розривів") у ланцюгу</b> }
+                </summary>
+                <ul class="diag">
+                    @foreach (var d in Result.Diagnostics.Items)
+                    {
+                        <li class="@(d.Severity == Severity.Error ? "err" : "warn")">
+                            @if (d.File is not null) { <code>@d.File</code> }
+                            @if (d.Path is not null) { <code>@d.Path</code> }
+                            @d.Message
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+
+        @if (Progress is { } p)
+        {
+            var id = node is null ? null : View.Split(node).Id;
+            switch (tab)
+            {
+                case View.SourcesTab:
+                    <SourcesScreen P="p" Id="@id" OnGo="Open" />
+                    break;
+                case View.ProjectTab:
+                    <ProjectScreen P="p" Focus="@node" OnGo="Open" />
+                    break;
+                case View.RequirementsTab:
+                    <RequirementsScreen P="p" Id="@id" OnGo="Open" />
+                    break;
+                case View.TasksTab:
+                    <TasksScreen P="p" Tests="tests" Id="@id" OnGo="Open" />
+                    break;
+                default:
+                    <StoriesScreen P="p" Tests="tests" Id="@id" OnGo="Open" />
+                    break;
+            }
         }
         else
         {
-            @if (Result is not null && Result.Diagnostics.Items.Count > 0)
-            {
-                var errors = Result.Diagnostics.Errors.Count();
-                var warnings = Result.Diagnostics.Warnings.Count();
-                <details class="diag-box" open="@(errors > 0)">
-                    <summary>
-                        @if (errors > 0) { <b class="err">@errors @Svg.Plural(errors, "помилка", "помилки", "помилок")</b> }
-                        @if (warnings > 0) { <b class="warn">@warnings @Svg.Plural(warnings, "розрив", "розриви", "розривів") у ланцюгу</b> }
-                        <span class="mut">— відкрийте редактор, щоб побачити їх біля елементів</span>
-                    </summary>
-                    <ul class="diag">
-                        @foreach (var d in Result.Diagnostics.Items)
-                        {
-                            <li class="@(d.Severity == Severity.Error ? "err" : "warn")">
-                                @if (d.File is not null) { <code>@d.File</code> }
-                                @if (d.Path is not null) { <code>@d.Path</code> }
-                                @d.Message
-                            </li>
-                        }
-                    </ul>
-                </details>
-            }
-
-            @if (chain is not null && tab == View.OverviewTab)
-            {
-                <OverviewScreen Chain="chain" State="state" Tests="tests" OnSelect="SelectKey" OnDecision="OpenDecision" OnTask="OpenTask" />
-            }
-            else if (chain is not null && doc is not null && tab == View.DecisionsTab)
-            {
-                <DecisionsScreen Chain="chain" Doc="doc" State="state" Me="me" Selected="@node" OnSelect="SelectKey" OnChanged="Changed" />
-            }
-            else if (chain is not null && tab == View.TasksTab)
-            {
-                <TasksScreen Chain="chain" State="state" Tests="tests" Selected="@node" OnSelect="SelectKey" OnDecision="OpenDecision" />
-            }
-            else if (chain is not null && tab == View.ChecksTab)
-            {
-                <ChecksScreen Chain="chain" State="state" Tests="tests" OnSelect="SelectKey" OnDecision="OpenDecision" OnTask="OpenTask" />
-            }
-            else if (chain is not null && tab == View.ClientTab)
-            {
-                <ClientScreen Chain="chain" State="state" Me="me" OnSelect="SelectKey" OnDecision="OpenDecision" />
-            }
-            else if (chain is not null)
-            {
-                <LinksGraph Chain="chain" Focus="@node" OnFocus="SelectKey" />
-            }
-            else
-            {
-                <p class="mut empty">Відкрийте теку документа чи файл .thrln.</p>
-            }
+            <p class="mut empty">Відкрийте теку документа чи файл .thrln.</p>
         }
     </div>
-
-    @if (SideOpen && chain is not null)
-    {
-        <aside class="side" aria-label="Опис">
-            <div class="side-nav">
-                @if (trail.Previous is { } back)
-                {
-                    <button class="nav" @onclick="Back" title="Назад (Alt+←)">← @back.Describe()</button>
-                }
-                @if (trail.Next is { } fwd)
-                {
-                    <button class="nav" @onclick="Forward" title="Вперед (Alt+→)">@fwd.Describe() →</button>
-                }
-                <button class="nav" @onclick="() => Go(new View(View.EditorTab, node))" title="Відкрити в редакторі">Редагувати</button>
-                <button class="close" @onclick="Close" title="Закрити (Esc)" aria-label="Закрити панель">×</button>
-            </div>
-            <DetailPanel Chain="chain" State="state" Tests="tests" Node="@node" OnSelect="SelectKey" />
-        </aside>
-    }
 </div>
 </div>
 
@@ -257,22 +152,14 @@
     private List<FileText> files = [];
     private bool folder;
     private ElementReference folderInput, fileInput;
-    private readonly Stack<string> undo = new();
     private bool restored;
     private string? node;
-    private string tab = View.OverviewTab;
+    private string tab = View.StoriesTab;
     private readonly Trail trail = new();
     private bool navigating;
 
-    // The panel follows clicks on the plan and links tabs; the editor has its own form.
-    private bool SideOpen => tab != View.EditorTab && node is not null && chain is not null
-        && !(tab == View.DecisionsTab && node.StartsWith("dec:", StringComparison.Ordinal))
-        && !(tab == View.TasksTab && node.StartsWith("task:", StringComparison.Ordinal));
-
-    /// <summary>Opens a decision on the decisions screen; "" opens the screen with its first decision.</summary>
-    private void OpenDecision(string id) => Go(new View(View.DecisionsTab, id.Length > 0 ? $"dec:{id}" : null));
-
-    private void OpenTask(string id) => Go(new View(View.TasksTab, $"task:{id}"));
+    /// <summary>The computed states of every level; without a state from git, nothing is started yet.</summary>
+    private Progress? Progress => chain is null ? null : Throughline.Core.Progress.Of(chain, state);
 
     /// <summary>The state of the work from git, opened together with the folder; null for the sample and drafts.</summary>
     private ProjectState? state;
@@ -280,12 +167,10 @@
     /// <summary>Tests of the criteria (throughline tests), opened together with the folder.</summary>
     private TestCoverage? tests;
 
-    private int OpenDecisions => chain?.Decisions.Values.Count(d => d.IsOpen) ?? 0;
-
     protected override void OnInitialized()
     {
         Show(Sample(), SampleName, keepUrl: true, save: false);
-        // A link can open a tab and an element directly: ?tab=tasks&node=task:US-08.2.
+        // A link can open a tab and an element directly: ?tab=tasks&node=task:T-12.
         var view = ViewFromUri(Nav.Uri);
         ShowView(view);
         trail.Reset(view);
@@ -308,21 +193,17 @@
             await LoadCiState();
         }
         else await SaveLink();
-        await RestoreMe();
         StateHasChanged();
         await ReturnFromGitHub();
     }
 
-    // The document read from GitHub, the pull request proposed from it, and what changed since it was read or last proposed.
+    // The document read from GitHub.
     private RepositoryDocument? source;
-    private Proposal? proposal;
-    private bool canPush = true;
-    private List<FileChange> pending = [];
     private string? dialog, dialogMessage;
 
     private const string LinkKey = "throughline.github.source";
 
-    private sealed record Link(RepositoryDocument Source, Proposal? Proposal, bool CanPush);
+    private sealed record Link(RepositoryDocument Source);
 
     private void OpenDialog(string mode)
     {
@@ -338,13 +219,9 @@
         var failed = await GitHub.Complete(code, st);
         Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["code"] = null, ["state"] = null }), replace: true);
         dialogMessage = failed;
-        dialog = source is not null && pending.Count > 0 ? GitHubDialog.ProposeMode : GitHubDialog.OpenMode;
+        dialog = GitHubDialog.OpenMode;
         StateHasChanged();
-        if (failed is null)
-        {
-            await LoadCiState();
-            if (me is null) await RestoreMe();
-        }
+        if (failed is null) await LoadCiState();
     }
 
     private async Task Opened((RepositoryDocument Document, bool CanPush) opened)
@@ -353,12 +230,10 @@
         restored = false;
         state = null;
         tests = null;
-        Remember();
-        (source, proposal, canPush) = (opened.Document, null, opened.CanPush);
+        source = opened.Document;
         Show([.. opened.Document.Files.Select(f => new FileText(f.Path, f.Text))], $"{opened.Document.Repository} · {opened.Document.Branch}");
         await SaveLink();
         await LoadCiState();
-        if (me is null) await RestoreMe();
     }
 
     // What the last CI run of the branch said about the work (throughline state, throughline tests), for a document from GitHub.
@@ -392,28 +267,18 @@
         StateHasChanged();
     }
 
-    /// <summary>The changes went to GitHub: what is proposed now is the new base, further changes go to the same pull request.</summary>
-    private async Task Proposed(Proposal pr)
-    {
-        proposal = pr;
-        source = source! with { Commit = pr.Commit, Files = [.. files.Select(f => new DocumentFile(f.Path, f.Text))] };
-        Recount();
-        await SaveLink();
-    }
-
     /// <summary>The document no longer comes from GitHub (the sample, a local folder).</summary>
     private async Task Unlink()
     {
-        (source, proposal, canPush) = (null, null, true);
+        source = null;
         ciNote = null;
-        pending = [];
         await SaveLink();
     }
 
     private async Task SaveLink()
     {
         if (source is null) await JS.InvokeVoidAsync("localStorage.removeItem", LinkKey);
-        else await JS.InvokeVoidAsync("localStorage.setItem", LinkKey, System.Text.Json.JsonSerializer.Serialize(new Link(source, proposal, canPush)));
+        else await JS.InvokeVoidAsync("localStorage.setItem", LinkKey, System.Text.Json.JsonSerializer.Serialize(new Link(source)));
     }
 
     private async Task RestoreLink()
@@ -422,15 +287,10 @@
         if (saved is null) return;
         try
         {
-            if (System.Text.Json.JsonSerializer.Deserialize<Link>(saved) is { } link) (source, proposal, canPush) = (link.Source, link.Proposal, link.CanPush);
+            if (System.Text.Json.JsonSerializer.Deserialize<Link>(saved) is { Source: not null } link) source = link.Source;
         }
         catch (System.Text.Json.JsonException) { source = null; }
-        Recount();
     }
-
-    /// <summary>What a pull request would change: files that mean something else than in the branch.</summary>
-    private void Recount() =>
-        pending = source is null || !folder ? [] : FileChanges.Between(source.Files, [.. files.Select(f => new DocumentFile(f.Path, f.Text))]);
 
     private sealed record Draft(string Text, string? Name);
 
@@ -466,7 +326,6 @@
         restored = false;
         state = null;
         tests = null;
-        Remember();
         Show(Sample(), SampleName);
     }
 
@@ -482,7 +341,6 @@
         if (texts.Count == 0) return;
         await Unlink();
         var name = texts.Count == 1 ? texts[0].Path : texts[0].Path.Split('/')[0];
-        Remember();
         state = Read<ProjectState>(stateFile?.Text);
         tests = Read<TestCoverage>(testsFile?.Text);
         Show(texts, name);
@@ -508,72 +366,11 @@
         node = null;
         trail.Reset(new View(tab));
         if (save) SaveDraft();
-        Recount();
-        // The same person in another document, by name; the team may not have them.
-        me = meName is null ? null : doc?.Team?.FirstOrDefault(p => p.Name == meName);
         // A new document starts a new path; the old ids mean nothing in it.
         if (!keepUrl) Go(new View(tab), replace: true);
     }
 
     private void SaveDraft() => _ = JS.InvokeVoidAsync("throughline.saveDraft", Snapshot(files), FileName ?? "");
-
-    /// <summary>The editor changed the document: write its files again, check them, keep the draft.</summary>
-    private void Changed()
-    {
-        if (doc is null) return;
-        Remember();
-        files = folder
-            ? [.. DocumentYamlWriter.WriteFolder(doc).Select(f => new FileText(f.Key, f.Value))]
-            : [new FileText(files.FirstOrDefault()?.Path ?? "project" + DocumentFolder.Extension, DocumentYamlWriter.Write(doc))];
-        Result = DocumentYaml.LoadFiles([.. files.Select(f => (f.Path, f.Text))]);
-        chain = Result.Chain ?? new Chain(doc);
-        SaveDraft();
-        Recount();
-    }
-
-    private void Remember()
-    {
-        var now = Snapshot(files);
-        if (files.Count > 0 && (undo.Count == 0 || undo.Peek() != now)) undo.Push(now);
-    }
-
-    private void Undo()
-    {
-        if (undo.Count == 0 || Restore(undo.Pop()) is not { } previous) return;
-        var view = Current;
-        Show(previous, FileName, keepUrl: true);
-        ShowView(view);
-    }
-
-    /// <summary>The file that holds an element: in a folder, its own file; otherwise the one file.</summary>
-    private string FileOf(string? key)
-    {
-        if (!folder) return files.FirstOrDefault()?.Path ?? "";
-        var (type, id) = key is null ? ("", "") : View.Split(key);
-        var path = type switch
-        {
-            "story" => $"{DocumentFolder.Stories}{id}{DocumentFolder.Extension}",
-            "ac" when id.IndexOf('/') is var i and > 0 => $"{DocumentFolder.Stories}{id[..i]}{DocumentFolder.Extension}",
-            "task" => $"{DocumentFolder.Tasks}{id}{DocumentFolder.Extension}",
-            "req" => DocumentFolder.Requirements,
-            "dec" => DocumentFolder.Decisions,
-            _ => DocumentFolder.Project,
-        };
-        return files.Any(f => f.Path == path) ? path : DocumentFolder.Project;
-    }
-
-    private string YamlOf(string? key) => files.FirstOrDefault(f => f.Path == FileOf(key))?.Text ?? "";
-
-    /// <summary>The YAML panel of the editor replaced the text of one file.</summary>
-    private void ApplyYaml(string yaml)
-    {
-        Remember();
-        var view = Current;
-        var path = FileOf(node);
-        var changed = files.Select(f => f.Path == path ? f with { Text = yaml } : f).ToList();
-        Show(changed, FileName, keepUrl: true);
-        ShowView(view);
-    }
 
     /// <summary>The document as the user keeps it: a folder as a .zip archive, one file as it is.</summary>
     private async Task Download()
@@ -595,10 +392,9 @@
         await JS.InvokeVoidAsync("throughline.download", $"{FileName ?? "throughline"}.zip", Convert.ToBase64String(buffer.ToArray()), "application/zip");
     }
 
-    /// <summary>Selection by key from the graph, the panel or the editor.</summary>
-    private void SelectKey(string key) => Go(new View(tab, key));
-
     private void Close() => Go(new View(tab));
+
+    private void Open(View view) => Go(view);
 
     /// <summary>Every move between tabs and elements is a browser history entry, so Back returns along the path.</summary>
     private void Go(View view, bool replace = false)
@@ -607,16 +403,12 @@
         navigating = !replace;
         Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
-            ["tab"] = view.Tab == View.OverviewTab ? null : view.Tab,
+            ["tab"] = view.Tab == View.StoriesTab ? null : view.Tab,
             ["node"] = view.Node,
             ["task"] = null,
             ["req"] = null,
         }), replace: replace);
     }
-
-    private async Task Back() => await JS.InvokeVoidAsync("history.back");
-
-    private async Task Forward() => await JS.InvokeVoidAsync("history.forward");
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
@@ -626,6 +418,7 @@
         navigating = false;
         ShowView(view);
         StateHasChanged();
+        _ = JS.InvokeVoidAsync("throughline.top");
     }
 
     private View Current => new(tab, node);
@@ -646,9 +439,9 @@
     {
         var query = Query(uri);
         string? Get(string key) => query.GetValueOrDefault(key) is { Length: > 0 } v ? v : null;
-        // The plan tab is gone: its links open the tasks screen, which shows the same order of the work.
+        // Old screens (overview, decisions, checks, client, links, editor, plan) open the stories, the centre of the work.
         var asked = Get("tab") == "plan" ? View.TasksTab : Get("tab");
-        var tab = asked is View.DecisionsTab or View.TasksTab or View.ChecksTab or View.ClientTab or View.LinksTab or View.EditorTab ? asked : View.OverviewTab;
+        var tab = asked is not null && View.Screens.Contains(asked) ? asked : View.StoriesTab;
         return new View(tab, Get("node"));
     }
 
@@ -658,63 +451,17 @@
     {
         if (e.Key != "Escape") return;
         if (menu is not null) menu = null;
-        else if (tab != View.EditorTab) Close();
+        else if (node is not null) Close();
     }
 
     // The open menu of the header, if any.
-    private const string SourceMenu = "source", ToolsMenu = "tools", MeMenu = "me";
+    private const string SourceMenu = "source";
     private string? menu;
 
     private void Toggle(string which) => menu = menu == which ? null : which;
 
-    private static string ToolHint(string tool) => tool switch
-    {
-        View.LinksTab => "увесь ланцюг: цілі → історії → критерії → задачі",
-        View.EditorTab => "форми й YAML для всіх елементів",
-        _ => "",
-    };
-
     private static string RepositoryUrl(RepositoryDocument d) =>
         $"https://github.com/{d.Repository}/tree/{Uri.EscapeDataString(d.Branch).Replace("%2F", "/")}{(d.Folder.Length == 0 ? "" : "/" + d.Folder)}";
-
-    // Who uses the site, from the team (spec: «Команда»): kept in this browser by name, or found by the GitHub login.
-    private const string MeKey = "throughline.me";
-    private Person? me;
-    private string? meName;
-    private Inbox? Mine => me is not null && chain is not null ? Inbox.For(chain, me, state) : null;
-
-    /// <summary>The screen for a person: whoever only decides escalations reads the client's, owners answer decisions or look over the project, the rest do tasks.</summary>
-    /// <summary>The person's screen, on the first question they answer when that screen is the decisions.</summary>
-    private static View Home(Inbox box) =>
-        HomeTab(box) is var t && t == View.DecisionsTab && box.Decisions.FirstOrDefault(d => !d.Escalated) is { } first ? new View(t, $"dec:{first.Decision}") : new View(t);
-
-    private static string HomeTab(Inbox box) =>
-        box.OnlyEscalations ? View.ClientTab
-        : box.Owns ? (box.Decisions.Count > 0 ? View.DecisionsTab : View.OverviewTab)
-        : View.TasksTab;
-
-    private async Task ChooseMe(Person? person)
-    {
-        menu = null;
-        (me, meName) = (person, person?.Name);
-        if (meName is null) await JS.InvokeVoidAsync("localStorage.removeItem", MeKey);
-        else await JS.InvokeVoidAsync("localStorage.setItem", MeKey, meName);
-        if (Mine is { } box) Go(Home(box));
-    }
-
-    /// <summary>Who this browser said it is; else the person of the team with the signed-in GitHub login. A link to a screen wins over the person's own.</summary>
-    private async Task RestoreMe()
-    {
-        meName = await JS.InvokeAsync<string?>("localStorage.getItem", MeKey);
-        me = meName is null ? null : Doc?.Team?.FirstOrDefault(p => p.Name == meName);
-        if (me is null && GitHub.SignedIn && Doc is { Team.Count: > 0 } d)
-        {
-            try { me = Inbox.Find(d, (await GitHub.Me()).Login); }
-            catch (Exception e) when (e is HttpRequestException or GitHubException) { }
-        }
-        if (Mine is { } box && Query(Nav.Uri).GetValueOrDefault("tab") is null && tab == View.OverviewTab && node is null)
-            Go(Home(box), replace: true);
-    }
 
     private async Task SignOut()
     {
