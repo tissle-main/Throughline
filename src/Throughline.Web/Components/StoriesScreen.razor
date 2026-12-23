@@ -6,7 +6,6 @@
     var (closed, all) = P.Criteria(id);
     var role = story.As is not null && P.Chain.Roles.TryGetValue(story.As, out var r) ? r.Name : story.As;
     var waiting = P.WaitingFor(id);
-    var open = P.Chain.OpenDecisions(P.Chain.DecisionsOf(story));
     <article class="pg">
         <button class="back" @onclick="() => OnGo.InvokeAsync(new View(View.StoriesTab))">← Усі історії</button>
         <h2 class="pg-title">[@id] @story.Title</h2>
@@ -15,12 +14,6 @@
             @foreach (var g in story.Goals ?? [])
             {
                 <Badge Label="@g" Tone="info" Title="@(P.Chain.Goals.TryGetValue(g, out var goal) ? "Ціль: " + goal.Text : "Ціль")" OnClick="@(() => OpenGoal(g))" />
-            }
-            @foreach (var d in P.Chain.DecisionsOf(story))
-            {
-                var cur = P.Chain.Current(d);
-                var dec = P.Chain.Decisions.GetValueOrDefault(cur);
-                <Badge Label="@cur" Tone="@(dec?.IsOpen == true ? "warn" : "ok")" Title="@(dec is null ? "Рішення" : (dec.IsOpen ? "Відкрите рішення: " : "Ухвалене рішення: ") + dec.Question)" OnClick="@(() => OpenDec(cur))" />
             }
             @if (story.Owner is { } owner) { <span class="mut small">Власник: @owner</span> }
         </div>
@@ -39,25 +32,6 @@
                                 <code class="tag">@w</code>
                                 <span class="row-t">@P.Chain.Stories[w].Title</span>
                                 <span class="state @Texts.StoryTone(ws)">@Texts.StoryState(ws)</span>
-                            </div>
-                        </li>
-                    }
-                </ul>
-            </section>
-        }
-        @if (open.Count > 0)
-        {
-            <section class="sec">
-                <div class="sec-h"><h3>Відкриті рішення</h3><span class="mut small">від них залежать критерії; доки їх не ухвалено, історію не віддати на перевірку</span></div>
-                <ul class="rows warn">
-                    @foreach (var d in open)
-                    {
-                        var dec = P.Chain.Decisions[d];
-                        <li class="row click" @onclick="() => OpenDec(d)">
-                            <div class="row-top">
-                                <code class="tag">@d</code>
-                                <span class="row-t">@dec.Question</span>
-                                <span class="state warn">відкрите</span>
                             </div>
                         </li>
                     }
@@ -170,7 +144,6 @@ else
                             <span class="row-t">@s.Title</span>
                             <div class="bdgs">
                                 @foreach (var g in s.Goals ?? []) { <Badge Label="@g" Tone="info" Title="@(P.Chain.Goals.GetValueOrDefault(g)?.Text)" /> }
-                                @if (P.Chain.OpenDecisions(P.Chain.DecisionsOf(s)).Count > 0) { <Badge Label="рішення" Tone="warn" Title="Чекає відкритого рішення" /> }
                             </div>
                         </div>
                         <span class="mut small">@closed/@all</span>
