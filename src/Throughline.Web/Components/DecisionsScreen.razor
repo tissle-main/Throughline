@@ -56,14 +56,6 @@
         }
 
         <section class="sec">
-            <div class="sec-h"><h3>Хто ухвалює</h3></div>
-            <dl class="fields">
-                <dt>Ухвалює</dt><dd>@(dec.Owner ?? "не названо")</dd>
-                @if (dec.EscalateTo is { } up) { <dt>Якщо не згодні</dt><dd>@up</dd> }
-            </dl>
-        </section>
-
-        <section class="sec">
             <div class="sec-h"><h3>Критерії</h3><span class="mut small">@(state == Open ? "відповідь може їх змінити; їхні задачі чекають" : "залежать від цього рішення")</span></div>
             @if (criteria.Count > 0)
             {
