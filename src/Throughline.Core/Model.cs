@@ -22,7 +22,6 @@ public sealed class ThroughlineDocument
     public List<Decision>? Decisions { get; set; }
     public List<DodItem>? DefinitionOfDone { get; set; }
     public List<Convention>? Conventions { get; set; }
-    public List<Person>? Team { get; set; }
 }
 
 /// <summary>
@@ -280,17 +279,3 @@ public sealed class Convention
     public string? Text { get; set; }
 }
 
-/// <summary>
-/// Who is who: a person of the project, their GitHub login and their posts in the team. Owners (owner, escalate_to)
-/// name a post, not a person, so a new person changes the team alone.
-/// </summary>
-public sealed class Person
-{
-    public string? Name { get; set; }
-
-    /// <summary>The GitHub login: approves pull requests (CODEOWNERS), sees their own questions on the site.</summary>
-    public string? Github { get; set; }
-
-    /// <summary>Posts in the team, the same words as in owner and escalate_to; not the users' roles of the vision.</summary>
-    public List<string>? Roles { get; set; }
-}

@@ -22,7 +22,7 @@ public sealed class ImpactReport
     /// <summary>Changes to tasks: how the work is done.</summary>
     public required IReadOnlyList<Change> Work { get; init; }
 
-    /// <summary>Changes to context nothing refers to: glossary, rules of the project, Definition of Done, the team.</summary>
+    /// <summary>Changes to context nothing refers to: glossary, rules of the project, Definition of Done.</summary>
     public required IReadOnlyList<Change> Context { get; init; }
 
     /// <summary>Stories whose meaning the change touches, in either version.</summary>
@@ -33,15 +33,6 @@ public sealed class ImpactReport
 
     /// <summary>Who approves: owners of the stories and decisions touched, and the vision owner for the strictest changes.</summary>
     public required IReadOnlyList<string> Approvers { get; init; }
-
-    /// <summary>
-    /// The people who hold each post in <see cref="Approvers"/>, from the team of the new version (spec: «Команда»);
-    /// a post nobody holds, or every post when there is no team, has none.
-    /// </summary>
-    public IReadOnlyDictionary<string, IReadOnlyList<Person>> People { get; init; } = new Dictionary<string, IReadOnlyList<Person>>();
-
-    /// <summary>A post with the people who hold it: «Власник продукту (@maria-po, Ірина Бондар)» — a login mentions the person on GitHub.</summary>
-    public string Who(string post) => Teams.Who(post, People.GetValueOrDefault(post) ?? []);
 
     /// <summary>The vision, a goal, a quality requirement or a promise to someone outside changed.</summary>
     public required bool Strict { get; init; }
@@ -78,7 +69,6 @@ public static class Impact
         Diff(before.Glossary, after.Glossary, t => t.Term, t => t.Means, "term", context);
         Diff(before.DefinitionOfDone, after.DefinitionOfDone, x => x.Id, x => x.Text, "dod", context);
         Diff(before.Conventions, after.Conventions, x => x.Id, x => x.Text, "rule", context);
-        Diff(before.Team, after.Team, p => p.Name, p => string.Join(", ", p.Roles ?? []), "person", context);
 
         var stories = new SortedSet<string>(StringComparer.Ordinal);
         var tasks = new SortedSet<string>(StringComparer.Ordinal);
@@ -142,7 +132,6 @@ public static class Impact
         if (strict) approvers.Add(after.Vision?.Owner ?? before.Vision?.Owner ?? "Власник бачення");
 
         var posts = approvers.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!).Distinct().ToList();
-        var team = after.Team ?? before.Team ?? [];
         return new ImpactReport
         {
             Intent = intent,
@@ -151,7 +140,6 @@ public static class Impact
             Stories = [.. stories],
             Tasks = [.. tasks],
             Approvers = posts,
-            People = posts.ToDictionary(p => p, p => Teams.Holding(team, p)),
             Strict = strict,
         };
     }
@@ -178,7 +166,7 @@ public static class Impact
             sb.AppendLine($"**Зачеплено:** {Count(r.Stories.Count, "історія", "історії", "історій")} ({List(r.Stories)}), " +
                           $"{Count(r.Tasks.Count, "задача", "задачі", "задач")} ({List(r.Tasks)}).");
             sb.AppendLine();
-            sb.AppendLine($"**Погоджують:** {List([.. r.Approvers.Select(r.Who)])}.");
+            sb.AppendLine($"**Погоджують:** {List([.. r.Approvers])}.");
             if (r.Strict) sb.AppendLine("Зміна зачіпає бачення, ціль, вимогу якості чи обіцянку назовні — потрібне й погодження власника бачення.");
             sb.AppendLine();
             sb.AppendLine("Зміна, що зачіпає лише ще не почату роботу, вноситься одразу; редакційну правку (`Editorial:`) погоджує лише власник зміненого елемента.");
@@ -218,7 +206,6 @@ public static class Impact
             "term" => $"термін «{id}»",
             "dod" => $"пункт DoD {id}",
             "rule" => $"правило {id}",
-            "person" => $"у команді {id}",
             _ => c.Key,
         };
         var verb = c.Kind switch { ChangeKind.Added => "додано", ChangeKind.Removed => "вилучено", _ => "змінено" };

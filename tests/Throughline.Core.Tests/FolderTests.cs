@@ -13,8 +13,8 @@ public class FolderTests
         Assert.Contains("project.thrln", files);
         Assert.Contains("stories/US-08.thrln", files);
         Assert.Contains("tasks/T-10.thrln", files);
-        Assert.Equal(5 + 24 + 37, files.Count);
-        Assert.Contains("team.thrln", files);
+        Assert.Equal(4 + 24 + 37, files.Count);
+        Assert.DoesNotContain("team.thrln", files);
     }
 
     [Fact]
@@ -84,27 +84,5 @@ public class FolderTests
         var r = TestData.LoadFiles([("roombooking.thrln", text)]);
         Assert.Empty(r.Diagnostics.Items);
         Assert.Equal(37, r.Chain!.Tasks.Count);
-    }
-
-    [Fact]
-    public void TeamLivesInItsOwnFile()
-    {
-        var files = TestData.RoomBookingFiles();
-        var doc = TestData.LoadFiles(files).Document!;
-        Assert.Equal(["Марія Савчук", "Тарас Гнатюк", "Оксана Литвин"], doc.Team!.Select(p => p.Name));
-        Assert.Contains("team.thrln", DocumentYamlWriter.WriteFolder(doc).Keys);
-
-        // A problem in team.thrln names that file.
-        var t = files.FindIndex(f => f.Path == "team.thrln");
-        var broken = files.ToList();
-        broken[t] = (broken[t].Path, broken[t].Text.Replace("roles: [Технічний лідер]", "github: \"-bad\"\n    roles: [Технічний лідер]"));
-        var e = Assert.Single(TestData.LoadFiles(broken).Diagnostics.Errors);
-        Assert.Equal(("bad-login", "team.thrln"), (e.Code, e.File));
-
-        // In project.thrln the team is out of place.
-        var i = files.FindIndex(f => f.Path == "project.thrln");
-        files[i] = (files[i].Path, files[i].Text + "\nteam: []\n");
-        e = Assert.Single(TestData.LoadFiles(files).Diagnostics.Errors);
-        Assert.Equal(("unknown-file", "project.thrln"), (e.Code, e.File));
     }
 }

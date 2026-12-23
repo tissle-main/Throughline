@@ -147,7 +147,7 @@ public sealed class PullRequestReport
         if (impact is null) return "не порівнювали";
         if (impact.IsEmpty) return "документ не змінено";
         if (impact.Intent.Count == 0) return "не змінено (лише виконання чи контекст)";
-        var approvers = impact.Approvers.Count == 0 ? "" : $"; погоджують: {string.Join(", ", impact.Approvers.Select(impact.Who))}";
+        var approvers = impact.Approvers.Count == 0 ? "" : $"; погоджують: {string.Join(", ", impact.Approvers)}";
         return $"змінено {Count(impact.Intent.Count, "елемент", "елементи", "елементів")}, зачеплено {Count(impact.Stories.Count, "історію", "історії", "історій")} і {Count(impact.Tasks.Count, "задачу", "задачі", "задач")}{approvers}";
     }
 

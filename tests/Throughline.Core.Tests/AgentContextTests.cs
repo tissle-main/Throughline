@@ -51,17 +51,10 @@ public class AgentContextTests
     [Fact]
     public void TaskContextNamesWhomToAsk()
     {
-        var doc = TestData.RoomBooking().Document!;
-        doc.Team!.Single(p => p.Name == "Марія Савчук").Github = "maria-po";
-        var text = AgentContext.ForTask(new Chain(doc), "T-15")!;
+        var text = AgentContext.ForTask(Chain(), "T-15")!;
         Assert.Contains("## Кого питати", text);
-        Assert.Contains("- Власник продукту (@maria-po) — що означає US-22 і її критерії; відкрите рішення DEC-02.", text);
-        Assert.Contains("- Замовник (Оксана Литвин) — DEC-02, якщо власники не згодні.", text);
-        Assert.Contains("доки не вирішить Власник продукту (@maria-po)", text);
-
-        doc.Team = null;
-        var bare = AgentContext.ForTask(new Chain(doc), "T-15")!;
-        Assert.Contains("- Власник продукту — що означає US-22", bare);
-        Assert.Contains("Команду (team) не описано", bare);
+        Assert.Contains("- Власник продукту — що означає US-22 і її критерії; відкрите рішення DEC-02.", text);
+        Assert.Contains("- Замовник — DEC-02, якщо власники не згодні.", text);
+        Assert.Contains("доки не вирішить Власник продукту", text);
     }
 }

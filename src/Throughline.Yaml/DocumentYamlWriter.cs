@@ -42,14 +42,12 @@ public static partial class DocumentYamlWriter
         var sources = Take("sources");
         var requirements = Take("requirements");
         var decisions = Take("decisions");
-        var team = Take("team");
         var stories = Take("stories") as JsonArray;
         var tasks = Take("tasks") as JsonArray;
         files[DocumentFolder.Project] = WriteRoot(root, null, sections: true);
         if (sources is not null) files[DocumentFolder.Sources] = WriteRoot(new JsonObject { ["sources"] = sources.DeepClone() }, null, sections: true);
         if (requirements is not null) files[DocumentFolder.Requirements] = WriteRoot(new JsonObject { ["requirements"] = requirements.DeepClone() }, null, sections: true);
         if (decisions is not null) files[DocumentFolder.Decisions] = WriteRoot(new JsonObject { ["decisions"] = decisions.DeepClone() }, null, sections: true);
-        if (team is not null) files[DocumentFolder.Team] = WriteRoot(new JsonObject { ["team"] = team.DeepClone() }, null, sections: true);
         foreach (var s in stories ?? [])
             if (s is JsonObject o) files[$"{DocumentFolder.Stories}{o["id"]?.GetValue<string>()}{DocumentFolder.Extension}"] = WriteRoot(o, null, sections: false);
         foreach (var t in tasks ?? [])

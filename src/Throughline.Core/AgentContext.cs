@@ -16,7 +16,6 @@ public static class AgentContext
     {
         if (!chain.Tasks.TryGetValue(taskId, out var task)) return null;
         var doc = chain.Document;
-        string Who(string post) => Teams.Who(doc.Team, post);
         // Whom to ask and about what, by post, in the order met.
         var ask = new List<(string Post, string About)>();
         void Ask(string? post, string about)
@@ -56,7 +55,7 @@ public static class AgentContext
                 // A story without an owner is the vision owner's, as in the impact analysis.
                 if ((story.Owner ?? doc.Vision?.Owner) is { } owner)
                 {
-                    sb.AppendLine($"Власник: {Who(owner)} — вирішує, що означає історія.");
+                    sb.AppendLine($"Власник: {owner} — вирішує, що означає історія.");
                     Ask(owner, $"що означає {story.Id} і її критерії");
                 }
                 texts.AddRange([story.Want, story.SoThat]);
@@ -133,7 +132,7 @@ public static class AgentContext
                     Ask(dec.EscalateTo, $"{current}, якщо власники не згодні");
                 }
                 sb.AppendLine(dec.IsOpen
-                    ? $"- **{current}**{replaced} ВІДКРИТЕ: {dec.Question} Варіанти: {string.Join(" · ", dec.Options ?? [])}. Історію не віддати на перевірку, доки не вирішить {(dec.Owner is { } o ? Who(o) : "власник")}."
+                    ? $"- **{current}**{replaced} ВІДКРИТЕ: {dec.Question} Варіанти: {string.Join(" · ", dec.Options ?? [])}. Історію не віддати на перевірку, доки не вирішить {(dec.Owner is { } o ? o : "власник")}."
                     : $"- **{current}**{replaced} {dec.Question} → **{dec.Choice}**.{(dec.Rationale is { } why ? $" Чому: {Sentence(why)}" : "")}{(dec.Consequences is { } then ? $" Наслідки: {Sentence(then)}" : "")}");
             }
             sb.AppendLine();
@@ -143,8 +142,7 @@ public static class AgentContext
         {
             sb.AppendLine("## Кого питати");
             foreach (var g in ask.GroupBy(a => a.Post))
-                sb.AppendLine($"- {Who(g.Key)} — {string.Join("; ", g.Select(a => a.About).Distinct())}.");
-            if (doc.Team is not { Count: > 0 }) sb.AppendLine("Команду (team) не описано: названо лише посади.");
+                sb.AppendLine($"- {g.Key} — {string.Join("; ", g.Select(a => a.About).Distinct())}.");
             sb.AppendLine();
         }
 
