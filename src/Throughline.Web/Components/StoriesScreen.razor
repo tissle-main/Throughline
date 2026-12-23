@@ -25,7 +25,7 @@
                             <div class="row-top">
                                 <code class="tag">@w</code>
                                 <span class="row-t">@P.Chain.Stories[w].Title</span>
-                                <span class="state @Texts.StoryTone(ws)">@Texts.StoryState(ws)</span>
+                                <span class="state"><Badge Label="@Texts.StoryState(ws)" Tone="@Texts.StoryTone(ws)" /></span>
                             </div>
                         </li>
                     }
@@ -106,7 +106,7 @@
                             <div class="row-top">
                                 <code class="tag">@g</code>
                                 <span class="row-t">@(P.Chain.Goals.GetValueOrDefault(g)?.Text ?? "Такої цілі немає.")</span>
-                                <span class="state @(gp.Stories > 0 && gp.Accepted == gp.Stories ? "ok" : "")">прийнято<span class="points" title="Прийнято історій цілі">@gp.Accepted/@gp.Stories</span></span>
+                                <span class="state"><Badge Label="прийнято" Tone="@(gp.Stories > 0 && gp.Accepted == gp.Stories ? "ok" : "")" /><span class="points" title="Прийнято історій цілі">@gp.Accepted/@gp.Stories</span></span>
                             </div>
                         </li>
                     }
@@ -126,7 +126,7 @@
                             <div class="row-top">
                                 <code class="tag">@n</code>
                                 <span class="row-t">@P.Chain.Stories[n].Title</span>
-                                <span class="state @Texts.StoryTone(ns)">@Texts.StoryState(ns)</span>
+                                <span class="state"><Badge Label="@Texts.StoryState(ns)" Tone="@Texts.StoryTone(ns)" /></span>
                             </div>
                         </li>
                     }
@@ -158,7 +158,7 @@ else
                                 @foreach (var g in s.Goals ?? []) { <Badge Label="@g" Tone="info" Title="@(P.Chain.Goals.GetValueOrDefault(g)?.Text)" /> }
                             </div>
                         </div>
-                        <span class="state @Texts.StoryTone(st)">@Texts.StoryState(st)<span class="points" title="Критерії, закриті задачами">@closed/@all</span></span>
+                        <span class="state"><Badge Label="@Texts.StoryState(st)" Tone="@Texts.StoryTone(st)" /><span class="points" title="Критерії, закриті задачами">@closed/@all</span></span>
                     </div>
                 </li>
             }

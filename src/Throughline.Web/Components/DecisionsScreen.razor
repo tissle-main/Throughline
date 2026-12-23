@@ -27,7 +27,7 @@
                         <li class="row @(chosen ? "sel" : "")">
                             <div class="row-top">
                                 <span class="row-t">@o</span>
-                                @if (chosen) { <span class="state ok">вибрано</span> }
+                                @if (chosen) { <span class="state"><Badge Label="вибрано" Tone="ok" /></span> }
                             </div>
                         </li>
                     }
@@ -68,7 +68,7 @@
                                         }
                                     </div>
                                 </div>
-                                <span class="state @Texts.StoryTone(st)">@Texts.StoryState(st)</span>
+                                <span class="state"><Badge Label="@Texts.StoryState(st)" Tone="@Texts.StoryTone(st)" /></span>
                             </div>
                         </li>
                     }
@@ -104,8 +104,7 @@ else
                                 <SourceBadges Chain="P.Chain" Refs="d.Sources" OnGo="OnGo" />
                             </div>
                         </div>
-                        @if (n > 0) { <span class="mut small">@n @Svg.Plural(n, "критерій", "критерії", "критеріїв")</span> }
-                        <span class="state @Tone(state)">@Name(state)</span>
+                        <span class="state"><Badge Label="@Name(state)" Tone="@Tone(state)" />@if (n > 0) { <span class="points">@n @Svg.Plural(n, "критерій", "критерії", "критеріїв")</span> }</span>
                     </div>
                 </li>
             }

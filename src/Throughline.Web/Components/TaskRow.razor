@@ -9,7 +9,7 @@
                 @foreach (var c in Task.Covers ?? []) { <Badge Label="@c" Title="@(P.Chain.Criteria.TryGetValue(c, out var cr) ? cr.Criterion.Text : c)" /> }
             </div>
         </div>
-        <span class="state @Texts.TaskTone(ts)">@Texts.TaskState(ts)@if (Task.Steps is { Count: > 0 } points)
+        <span class="state"><Badge Label="@Texts.TaskState(ts)" Tone="@Texts.TaskTone(ts)" />@if (Task.Steps is { Count: > 0 } points)
             {
                 @* Points have no marks of their own yet: all of them count once the task is done. *@
                 <span class="points" title="Виконано пунктів">@(ts == TaskState.Done ? points.Count : 0)/@points.Count</span>

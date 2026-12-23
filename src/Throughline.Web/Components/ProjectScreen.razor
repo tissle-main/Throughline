@@ -33,7 +33,7 @@
                                 <SourceBadges Chain="P.Chain" Refs="g.Sources" OnGo="OnGo" />
                             </div>
                         </div>
-                        <span class="state @(gp.Stories > 0 && gp.Accepted == gp.Stories ? "ok" : "")">прийнято<span class="points" title="Прийнято історій цілі">@gp.Accepted/@gp.Stories</span></span>
+                        <span class="state"><Badge Label="прийнято" Tone="@(gp.Stories > 0 && gp.Accepted == gp.Stories ? "ok" : "")" /><span class="points" title="Прийнято історій цілі">@gp.Accepted/@gp.Stories</span></span>
                     </div>
                     <div class="meter"><span style="width:@(Svg.N(gp.Stories == 0 ? 0 : 100.0 * gp.Accepted / gp.Stories))%"></span></div>
                 </li>

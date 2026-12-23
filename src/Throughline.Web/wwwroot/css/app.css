@@ -156,7 +156,7 @@ button.bdg:hover{border-color:var(--act);color:var(--act)}
 @media(max-width:600px){.row-top:has(.row-main){grid-template-columns:auto minmax(0,1fr) auto;grid-auto-flow:row}.row-top:has(.row-main)>.row-main{grid-row:2;grid-column:1/-1}.row-top:has(.row-main)>.small{grid-column:2;justify-self:end}.row-top:has(.row-main)>.state{grid-column:3}}
 .tag{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--mut);background:none;padding:0;min-width:64px}
 .row-t{flex:1 1 260px;font-size:15px;line-height:1.4}
-.state{margin-left:auto;font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap}
+.state{margin-left:auto;display:inline-flex;align-items:center;gap:10px;font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap}
 .state.ok{color:var(--ok)}.state.warn{color:var(--warn)}.state.err{color:var(--err)}.state.act,.state.info{color:var(--act)}
 .sec{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .sec-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
@@ -186,6 +186,7 @@ button.bdg:hover{border-color:var(--act);color:var(--act)}
 .rows.warn{border-color:color-mix(in srgb,var(--warn) 40%,transparent);background:color-mix(in srgb,var(--warn) 8%,var(--bg))}
 .rows.warn .row{border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
 .rows.warn .row.click:hover{background:color-mix(in srgb,var(--warn) 14%,var(--bg))}
-.state .points{margin-left:10px;color:var(--mut);font-weight:400}
+.state .points{color:var(--mut);font-weight:400;min-width:28px;text-align:right}
 .row-top:has(.row-main)>.tick{flex:none;width:16px;height:16px;margin:0;accent-color:var(--ok)}
 .rows:has(.tick) .row-top:has(.row-main){grid-template-columns:16px var(--tag,64px) minmax(0,1fr)}
+.state .bdg{font-weight:400}
